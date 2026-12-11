@@ -33,7 +33,6 @@ struct ExportTally: Sendable, Equatable {
         case .quantity, .category: return .samples
         case .workout: return .workouts
         case .stateOfMind: return .stateOfMind
-        case .medicationDose: return .medicationDoses
         case .ecg: return .ecg
         case .heartbeatSeries: return .heartbeatSeries
         // Rings ride `activitySummaries`, never a sample line.

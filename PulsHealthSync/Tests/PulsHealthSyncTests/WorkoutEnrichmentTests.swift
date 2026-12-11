@@ -806,6 +806,30 @@ actor FlakyTransport: SyncTransport {
         #expect(SeriesEnricher.isPhaseAbortingError(CancellationError()))
     }
 
+    @Test func undeterminedMetricDoesNotBlockOtherReadsOrFuturePasses() async throws {
+        var access = WorkoutStreamAccess()
+        let point = SeriesPoint(t: Date(), value: 80)
+        let before = try await access.points(for: "speed") { [point] }
+        let missing = try await access.points(for: "power") { throw hkError(.errorAuthorizationNotDetermined) }
+        let after = try await access.points(for: "heart rate") { [point] }
+        let nextWorkout = try await access.points(for: "power") {
+            Issue.record("An undetermined metric should only be queried once per pass")
+            return [point]
+        }
+        #expect(before.count == 1 && after.count == 1)
+        #expect(missing.isEmpty && nextWorkout.isEmpty)
+        #expect(access.undeterminedTypes == ["power"])
+        var nextPass = WorkoutStreamAccess()
+        let recovered = try await nextPass.points(for: "power") { [point] }
+        #expect(recovered.count == 1)
+        await #expect(throws: CancellationError.self) {
+            _ = try await nextPass.points(for: "power") { throw CancellationError() }
+        }
+        await #expect(throws: (any Error).self) {
+            _ = try await nextPass.points(for: "power") { throw hkError(.errorDatabaseInaccessible) }
+        }
+    }
+
     @Test func perWorkoutDataErrorsStayBestEffort() {
         #expect(!SeriesEnricher.isPhaseAbortingError(hkError(.errorInvalidArgument)))
         #expect(!SeriesEnricher.isPhaseAbortingError(hkError(.errorAuthorizationDenied)))

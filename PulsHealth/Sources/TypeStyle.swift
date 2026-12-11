@@ -121,6 +121,5 @@ extension HealthTypeDescriptor {
         "HKCategoryTypeIdentifierHandwashingEvent": "hands.and.sparkles.fill",
         "HKCategoryTypeIdentifierToothbrushingEvent": "mouth.fill",
         "HKDataTypeIdentifierStateOfMind": "face.smiling",
-        "HKMedicationDoseEventTypeIdentifierMedicationDoseEvent": "pills.fill",
     ]
 }

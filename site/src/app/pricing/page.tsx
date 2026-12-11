@@ -4,7 +4,7 @@ import { PageHero } from "@/components/page-hero";
 
 export const metadata = {
   title: "PulsHealth App Pricing - Free and Pro",
-  description: "Start free with Explore, recent exports and five sync types. Pro is US $1.99 monthly, $9.99 yearly or $20 once for Lifetime. Server and services are separate.",
+  description: "Start free with Explore, recent exports and five sync types. Pro is US $2 monthly, $12 yearly or $24 once for Lifetime. Server and services are separate.",
   alternates: { canonical: "/pricing/" },
 };
 
@@ -25,7 +25,7 @@ export default function PricingPage() {
       <section aria-label="App plans" className="container mx-auto max-w-3xl px-5 py-14 md:py-20">
         <div className="grid gap-6 border-b pb-8 sm:grid-cols-2">
           <div><h2 className="text-2xl font-semibold">Free</h2><p className="mt-2 text-muted-foreground">$0. No subscription needed.</p></div>
-          <div><h2 className="text-2xl font-semibold">Pro</h2><p className="mt-2 text-muted-foreground">US $1.99 / month, $9.99 / year or $20 once for Lifetime.</p></div>
+          <div><h2 className="text-2xl font-semibold">Pro</h2><p className="mt-2 text-muted-foreground">US $2 / month, $12 / year or $24 once for Lifetime.</p></div>
         </div>
         <table className="mt-4 w-full text-left text-sm sm:text-base">
           <caption className="sr-only">PulsHealth Free and Pro app features</caption>

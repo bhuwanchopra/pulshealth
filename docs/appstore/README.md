@@ -11,6 +11,7 @@ and when, is the [Release record](#release-record) at the bottom.
 | Document | What it is |
 |---|---|
 | [`2.1-copy.md`](2.1-copy.md) | Approved 2.1 copy and the five-card advertising campaign; preparation, not a submission record. |
+| [`2.5-copy.md`](2.5-copy.md) | Connections / Data requests release copy and acceptance focus for 2.5 (34); uploaded to internal TestFlight, not submitted for App Store review. |
 | [`2.4-copy.md`](2.4-copy.md) | Release notes and reviewer walkthrough for the replacement 2.4 (33) submission. |
 | [`2.3-copy.md`](2.3-copy.md) | Prepared 2.3 release notes and updated first-sync review instructions; no upload or submission implied. |
 | [`2.2-copy.md`](2.2-copy.md) | Prepared Free/Pro description, What's New and reviewer walkthrough for the 2.2 candidate; acceptance and submission remain separate. |
@@ -238,6 +239,80 @@ changes, revisit them in the same pull request:
 | What ships to the store | [Release record](#release-record) — these documents describe the shipped binary, not whatever `main` happens to be |
 
 ## Release record
+
+### 2.5 (38) internal TestFlight (2026-12-02)
+
+Apple confirmed tester availability for the signed archive from
+`d737d54781053de0ffd12744722e7877057ef209`. It includes partial workout
+stream reads (#481) and retirement of iPhone medication collection (#482).
+The [candidate iOS checks](https://github.com/PulsHealth/pulshealth/actions/runs/47003495093)
+passed on Xcode 26.5 and 27.0. The verified IPA hash, matching dSYM and upload
+receipt are retained privately. A physical-device sync delivered 71 heart-rate
+points linked to the test workout. On 2026-12-03, App Store Connect confirmed
+submission of 2.5 (38) and showed Waiting for Review. Manual release is selected.
+
+### 2.5 (37) internal TestFlight (2026-12-01)
+
+Build number bump for the internal TestFlight candidate containing the enhanced
+workout permission fix (#473). Automatic device signing was verified in Debug
+and Release, along with the archive signature, exported version and bundle
+identity, and the matching dSYM. The App Store Connect upload succeeded. Never
+merged on its own; recorded here from #476, which this record supersedes.
+
+### 2.5 (36) internal TestFlight (2026-11-16)
+
+Built from clean committed source `14507f1` atop merged `main` revision
+`3489915`. The only code difference from the tested merge candidate is build
+number 36. Xcode 26.5 and 27.0 validation passed in run 44019167045; full CI
+passed in run 44019167001. The Release archive and App Store export succeeded,
+with preferred signing verified for Debug and Release. Matching archive,
+dSYMs, IPA hash, upload log and candidate evidence are retained privately.
+Recorded here from #468, which this record supersedes.
+
+Includes all post-build-35 refinements: smaller sign-in layout, spaced camera
+actions, reduced helper copy, scoped connection errors, empty selections for
+new databases while edits preserve selections, and explicit Analyze access
+requests without red Explore row badges.
+
+Apple accepted the upload and completed processing; the PulsHealth internal
+group shows **2.5 (36): Testing**. No external beta or App Store review
+submission was made. No backend or website deployment was performed.
+
+### 2.5 (35) internal TestFlight (2026-11-16)
+
+Built from clean committed source `341c88064f2ea76bd0ca6f966d3a6312936a7805`
+on `codex/collection-requests`. This candidate streamlines connection setup,
+groups sync review into expandable samples and aggregates with persistent
+actions, moves connection history to Settings, and defaults new exports and
+syncs to 30 days. The account button reads “Sign in”.
+
+The signed archive, matching dSYMs, exported IPA hash, upload log and candidate
+evidence are retained privately. Focused validation passed 20 package tests
+and 12 app tests, with a subsequent full-selection UI check after footer
+refinements. The final label/build-number changes compiled in the Release
+archive; physical-phone acceptance remains unverified.
+
+Apple accepted the upload and completed processing. App Store Connect showed
+**2.5 (35): Testing** in the existing PulsHealth internal group. No external
+beta or App Store review submission was made. The backend and public website
+were not deployed; hosted request testing retains build 34's backend gates.
+
+
+### 2.5 (34) internal TestFlight (2026-11-16)
+
+Built from committed source `4adf936` on the Connections / Data requests branch.
+The clean signed archive and App Store distribution export preserve the fixed
+bundle identifier, HealthKit/background-delivery capabilities and preferred
+local signing configuration. Matching dSYMs, the exported IPA hash, upload log
+and candidate evidence are retained privately.
+
+Apple accepted the upload and completed processing. App Store Connect showed
+**2.5 (34): Testing** in the existing PulsHealth internal group. No external
+beta review or App Store review submission was performed, and nothing was
+released on the App Store. The hosted backend and public website were not deployed.
+Hosted request testing still requires the compatible backend/schema deployment
+and synthetic end-to-end checks; physical-phone upgrade, QR, HealthKit and
+background-sync acceptance remain unverified for this candidate.
 
 ### 2.4 (33) replacement submitted for App Review (2026-10-26)
 

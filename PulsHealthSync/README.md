@@ -109,7 +109,7 @@ upload behavior. These are upload acknowledgments, not a server-edit protocol:
 series points are insert-if-absent, so retransmission adds new timestamps but
 does not overwrite edited values or remove points missing from HealthKit.
 
-The app shows saved receivers in Sync → Database. Normal credentials use
+The app shows saved receivers in Connections → Database. Normal credentials use
 separate destination-scoped Keychain items. Write-failure fallbacks retain the
 same protected-file and backup-exclusion rules described above. An upgrade
 adopts the previous receiver and its progress without starting over.
@@ -697,23 +697,3 @@ python3 scripts/test-ios.py --ios 27.0 --suite package
 The runner creates its own simulator and retains logs and a receipt. See
 [CONTRIBUTING.md](../CONTRIBUTING.md) for SDK selection and the older-runtime
 check. A simulator pass does not establish background behavior on a real phone.
-
-### Medication identity
-
-Medication doses (iOS 26+) carry a readable `medication` name when authorized
-and an optional `medicationID` UUID alias. IDs group equal HealthKit medication
-concepts within this app installation, even across launches, exports and saved
-receivers. Identical or changed display names do not determine identity.
-`MedicationIdentityStore` persists secure archives of Apple's opaque identifiers
-with random UUIDs in a protected, backup-excluded registry separate from anchors.
-Exports share only this registry, never sync progress. File loss or reinstall
-creates new IDs; cross-device stability is not promised. A registry failure
-prevents upload acknowledgement/export completion.
-
-The public Apple API exposes concept equality, display text, general form and
-related clinical codes, but no public raw concept string or per-dose conversion
-from `count` into mg/g. An alias is not a clinical code, formulation, strength or
-mass conversion. Never infer those from a name. Previously inserted server rows
-are not overwritten by normal resync; use the explicitly reviewed
-[historical repair tool](../tools/repair-medications/README.md) with a fresh phone
-export to repair exact dose UUIDs.

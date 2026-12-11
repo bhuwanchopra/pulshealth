@@ -18,6 +18,14 @@
 # time, which buries the CI failures that *are* about the commit. So the push
 # trigger is gone and the pull_request one is scoped to the files that can
 # actually change the answer: the lockfiles, and this workflow itself.
+#
+# Even then, a pull request is judged only on what it adds. It scans its own
+# head and its base commit and fails on an advisory ID the base does not have;
+# one already on the base branch is a warning annotation, because the pull
+# request did not introduce it and the Monday run already reports it. Without
+# that, every pull request touching a lockfile went red (and mailed a failure)
+# for as long as any transitive dependency had an open advisory.
+# scripts/advisory_ids.py does the extracting and the comparison.
 name: Advisories
 
 on:
@@ -28,6 +36,7 @@ on:
       - "**/go.sum"
       - "**/requirements.txt"
       - ".github/workflows/advisories.yml"
+      - "scripts/advisory_ids.py"
   schedule:
     # Mondays, a little before Dependabot's weekly run.
     - cron: "0 6 * * 1"
@@ -44,24 +53,38 @@ jobs:
   advisories:
     name: Dependency advisories (non-blocking)
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
     steps:
+      # head/ is the revision under test; base/ (pull requests only) is what
+      # it would merge into. Neither is the workspace root, so nothing scans
+      # one tree from inside the other.
       - name: Check out the exact revision
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: head
+
+      - name: Check out the base revision
+        if: ${{ github.event_name == 'pull_request' }}
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          path: base
 
       - name: Set up Go
-        uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
-          go-version: 1.27.1
+          go-version: 1.27.4
           cache-dependency-path: |
-            server/api/go.sum
-            server/ingest/go.sum
-            server/mcp/go.sum
-            tools/protocol-check/go.sum
+            head/server/api/go.sum
+            head/server/ingest/go.sum
+            head/server/mcp/go.sum
+            head/tools/protocol-check/go.sum
 
       # Every step below runs even when an earlier one is red, so one noisy
-      # ecosystem cannot hide the other two. The job still ends red if any
-      # of them failed.
+      # ecosystem cannot hide the others. A step fails only when a scan of the
+      # head revision could not run; findings are judged by the last step.
+      # A base scan that cannot run is skipped, and the head is then judged
+      # on all its findings.
       - name: govulncheck
         if: ${{ !cancelled() }}
         shell: bash
@@ -72,27 +95,61 @@ jobs:
           # the one with a third-party dependency tree, and the one CI runs
           # against the fixture corpus; puls-export is stdlib-only, so what it
           # reports is the Go toolchain's own advisories.
-          for module in server/ingest server/api server/mcp \
-                        tools/puls-export tools/protocol-check; do
-            (cd "$module" && "$(go env GOPATH)/bin/govulncheck" ./...)
+          for side in head base; do
+            [ -d "$side" ] || continue
+            mkdir -p "$RUNNER_TEMP/advisories/$side"
+            report="$RUNNER_TEMP/govulncheck-$side.txt"
+            : > "$report"
+            complete=true
+            for module in server/ingest server/api server/mcp \
+                          tools/puls-export tools/protocol-check; do
+              [ -d "$side/$module" ] || continue
+              echo "::group::$side: $module"
+              status=0
+              (cd "$side/$module" && "$(go env GOPATH)/bin/govulncheck" ./...) \
+                | tee -a "$report" || status=$?
+              echo "::endgroup::"
+              # 3 means "vulnerabilities found"; anything else is a failed scan.
+              if [ "$status" -ne 0 ] && [ "$status" -ne 3 ]; then
+                [ "$side" = head ] && exit "$status"
+                complete=false
+              fi
+            done
+            if [ "$complete" = true ]; then
+              python3 head/scripts/advisory_ids.py extract govulncheck "$report" \
+                > "$RUNNER_TEMP/advisories/$side/govulncheck.txt"
+            fi
           done
 
       - name: Set up Node
         if: ${{ !cancelled() }}
-        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 26
           cache: npm
-          cache-dependency-path: web/package-lock.json
+          cache-dependency-path: head/web/package-lock.json
 
       - name: npm audit (web)
         if: ${{ !cancelled() }}
-        working-directory: web
+        shell: bash
         run: |
+          set -euo pipefail
           # Dev dependencies are in scope: they execute on this runner, in the
-          # same repository that publishes images to GHCR.
-          npm ci --ignore-scripts
-          npm audit --audit-level=high
+          # same repository that publishes images to GHCR. Severity (high and
+          # critical) is applied by advisory_ids.py.
+          for side in head base; do
+            [ -d "$side/web" ] || continue
+            mkdir -p "$RUNNER_TEMP/advisories/$side"
+            report="$RUNNER_TEMP/npm-$side.json"
+            if ! (cd "$side/web" && npm ci --ignore-scripts); then
+              [ "$side" = head ] && exit 1
+              continue
+            fi
+            (cd "$side/web" && npm audit --json) > "$report" || true
+            python3 head/scripts/advisory_ids.py extract npm "$report" \
+              > "$RUNNER_TEMP/advisories/$side/npm-web.txt" || { [ "$side" = base ] || exit 1; }
+            echo "$side:"; sed 's/^/  /' "$RUNNER_TEMP/advisories/$side/npm-web.txt" 2>/dev/null || true
+          done
 
       - name: Set up bun
         if: ${{ !cancelled() }}
@@ -103,18 +160,35 @@ jobs:
 
       - name: bun audit (site)
         if: ${{ !cancelled() }}
-        working-directory: site
+        shell: bash
         run: |
+          set -euo pipefail
           # site/ ships js-yaml as a production dependency — it parses all 178
           # knowledge-base files — and was previously audited nowhere.
-          bun install --frozen-lockfile
-          bun audit --audit-level=high
+          for side in head base; do
+            [ -d "$side/site" ] || continue
+            mkdir -p "$RUNNER_TEMP/advisories/$side"
+            report="$RUNNER_TEMP/bun-$side.json"
+            if ! (cd "$side/site" && bun install --frozen-lockfile --ignore-scripts); then
+              [ "$side" = head ] && exit 1
+              continue
+            fi
+            (cd "$side/site" && bun audit --json) > "$report" || true
+            python3 head/scripts/advisory_ids.py extract bun "$report" \
+              > "$RUNNER_TEMP/advisories/$side/bun-site.txt" || { [ "$side" = base ] || exit 1; }
+            echo "$side:"; sed 's/^/  /' "$RUNNER_TEMP/advisories/$side/bun-site.txt" 2>/dev/null || true
+          done
+
+      - name: Advisories this revision adds
+        if: ${{ !cancelled() }}
+        run: python3 head/scripts/advisory_ids.py compare "$RUNNER_TEMP/advisories"
 
   # A second opinion over every manifest and lockfile in the tree, including
   # the ones nothing above audits (notebooks/requirements.txt). Its own job so
   # it reports whether or not the ecosystem audits above went red; vulnerability
   # scanning only — the secret scanner would flag the test fixtures' fake
-  # tokens, and scripts/check-public-tree.sh owns that question.
+  # tokens, and scripts/check-public-tree.sh owns that question. Pull requests
+  # are judged against their base the same way.
   trivy:
     name: Trivy filesystem scan (non-blocking)
     runs-on: ubuntu-latest
@@ -122,13 +196,53 @@ jobs:
     steps:
       - name: Check out the exact revision
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: head
 
-      - name: Trivy (fs)
+      - name: Check out the base revision
+        if: ${{ github.event_name == 'pull_request' }}
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          path: base
+
+      - name: Trivy (fs, head)
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
           scan-type: fs
-          scan-ref: .
+          scan-ref: head
           scanners: vuln
           severity: HIGH,CRITICAL
           ignore-unfixed: true
-          exit-code: "1"
+          format: json
+          output: ${{ runner.temp }}/trivy-head.json
+          exit-code: "0"
+
+      - name: Trivy (fs, base)
+        if: ${{ github.event_name == 'pull_request' }}
+        continue-on-error: true
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          scan-type: fs
+          scan-ref: base
+          scanners: vuln
+          severity: HIGH,CRITICAL
+          ignore-unfixed: true
+          format: json
+          output: ${{ runner.temp }}/trivy-base.json
+          exit-code: "0"
+          skip-setup-trivy: true
+
+      - name: Advisories this revision adds
+        shell: bash
+        run: |
+          set -euo pipefail
+          for side in head base; do
+            report="$RUNNER_TEMP/trivy-$side.json"
+            [ -s "$report" ] || { [ "$side" = base ] && continue; exit 1; }
+            mkdir -p "$RUNNER_TEMP/advisories/$side"
+            # Targets are paths relative to the scanned tree, so head and base
+            # name the same lockfile the same way.
+            python3 head/scripts/advisory_ids.py extract trivy "$report" > "$RUNNER_TEMP/advisories/$side/trivy.txt"
+          done
+          python3 head/scripts/advisory_ids.py compare "$RUNNER_TEMP/advisories"

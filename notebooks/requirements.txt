@@ -3,12 +3,12 @@
 # runner for tests/test_healthkit_notebook.py. Exact pins, not floors: CI's
 # db-integration job installs this file and runs that test, so the set has to
 # resolve the same way on every run. Dependabot keeps it moving.
-pandas==3.0.6
-sqlalchemy==2.1.2
-psycopg[binary]==3.3.6
+pandas==3.1.2
+sqlalchemy==2.1.9
+psycopg[binary]==3.3.9
 matplotlib==3.11.2
 seaborn==0.13.2
 ipykernel==7.4.0
 nbclient==0.11.0
 nbformat==5.11.1
-pytest==9.1.1
+pytest==9.2.0

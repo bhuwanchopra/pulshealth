@@ -158,7 +158,7 @@ struct ProfileAccumulator: Sendable {
             workoutDuration += duration
             if let energy = sample.energyKcal { workoutEnergy = (workoutEnergy ?? 0) + energy }
             if let distance = sample.distanceMeters { workoutDistance = (workoutDistance ?? 0) + distance }
-        case .ecg, .stateOfMind, .medicationDose:
+        case .ecg, .stateOfMind:
             labels.add(LabelKey(label: sample.label ?? "unknown", rawValue: nil), start: sample.start)
         case .heartbeatSeries, .activitySummary:
             break

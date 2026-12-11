@@ -300,7 +300,6 @@ spreadsheet-formula caveat, because cells are written verbatim here too.
 | `aggregates` | no — device only | `type`, `func`, `intervalValue`, `intervalUnit`, `deviceFilter`, `bucketStart`, `bucketEnd`, `value`, `unit` |
 | `workout_routes` | no — device only | `workoutUUID`, `t`, `lat`, `lon`, `alt`, `hAcc`, `vAcc`, `speed`, `course` |
 | `workout_series` | no — device only | `workoutUUID`, `type`, `unit`, `t`, `value` |
-| `medication_doses` | no — device only | `uuid`, `start`, `end`, `medication`, `medicationID`, `status`, `scheduledAt`, `doseQuantity`, `doseUnit`, `source` |
 
 ### CSV layouts and optional details
 
@@ -309,7 +308,7 @@ The Export tab's **Layout** picker appears only for CSV:
 | Layout | Files and rows |
 |---|---|
 | Separate datasets (default) | The dataset tables above; all selected quantity and category types share `samples.csv`. |
-| One file per data type | One `…-type-<HealthKit identifier>.csv` per type, containing its raw samples, aggregates and workout stream points. A `dataset` column distinguishes records; inapplicable cells are empty. Workout route points share the workout file. Activity rings, mood and medication doses each have their own type file. |
+| One file per data type | One `…-type-<HealthKit identifier>.csv` per type, containing its raw samples, aggregates and workout stream points. A `dataset` column distinguishes records; inapplicable cells are empty. Workout route points share the workout file. Activity rings and mood each have their own type file. |
 | One combined table | One `…-records.csv`, with a `dataset` column followed by the union of CSV columns. Each source row remains one row; columns that do not apply are empty. This does not join, sum or deduplicate records. Use `dataset` and `type` when filtering; raw samples and aggregate values must not be added together. |
 | Daily summary | One `…-daily-summary.csv` with `date,timeZone,bucketStart,bucketEnd`, then one column per aggregate series. Requires at least one aggregate, all at a 1-day interval. Selected raw data and other datasets still get their ordinary dataset files. |
 
@@ -323,9 +322,8 @@ A summary is bounded to one million series/bucket entries; a larger
 selection is rejected with a suggestion to shorten the range or use dataset files.
 
 **More options** is collapsed by default. Source and device details add
-`sourceBundleID,sourceVersion,device` to samples, workouts, mood entries and
-medication doses. Sample metadata adds a `metadata` column containing JSON
-(`null` when absent), with normal CSV quoting. Basic sample and medication
+`sourceBundleID,sourceVersion,device` to samples, workouts and mood entries. Sample metadata adds a `metadata` column containing JSON
+(`null` when absent), with normal CSV quoting. Basic sample
 source-name columns stay as before. These options do not change the JSONL
 protocol or include identity profile fields.
 
@@ -432,31 +430,3 @@ an isolated engine, fresh random user and device IDs, and no configured identity
 profile. Their manifest additionally includes `dataRequest` and `submissionID`.
 They can be handed to the share sheet or sent directly to an explicitly approved
 HTTPS receiver. See [Data Requests](requests.md). Normal exports are unchanged.
-
-### Medication names and previously exported rows
-
-Medication exports resolve the HealthKit concept's display name from the
-medications the person authorized, including archived medications. If a concept
-cannot be resolved, `medication` is empty in CSV and null/omitted in JSON rather
-than an object description containing a memory address. Names are labels, not
-stable identifiers: two medications can share a name and a name can change.
-The dose unit is HealthKit's unit; `count` supplies no tablet/spoon-to-mass
-conversion. Do not infer milligrams or grams from it.
-
-Older files containing `<HKHealthConceptIdentifier: 0x…>` can be replaced by a
-fresh export after installing the corrected app, within its Health permissions
-and export-history allowance. That address cannot recover medication identity.
-Existing self-hosted raw rows are insert-only: resetting anchors and syncing
-again does **not** update them. Preserve a backup and use a separately reviewed,
-user-scoped repair keyed on exact event UUIDs and timestamps from a corrected
-export using [the historical repair tool](../tools/repair-medications/README.md).
-It defaults to a private reviewable plan and applies only that plan with explicit
-opt-in and original-value checks; there is no automatic rewrite or deletion.
-
-`medicationID` is a random UUID alias for the opaque concept, persisted within
-this app installation and shared across sync and exports (including Data Requests).
-It groups equal concepts independently of names. It survives ordinary sync resets
-and receiver changes, but is not stable across devices, reinstalls or loss of the
-local registry. Clinical coding/strength metadata and cross-device identity remain
-outside this field's guarantee. Apple's public concept identifier has no exposed
-raw string, and `count` alone cannot establish a mass conversion.

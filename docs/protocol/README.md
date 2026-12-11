@@ -318,7 +318,7 @@ numbers: the lead I trace in microvolts, one entry per measurement, typically
 `veryPleasant`), `labels` and `associations` (arrays of strings naming
 HealthKit's label and association cases).
 
-**`medicationDose`** (iOS 26) carries a `medicationDose` object:
+**`medicationDose`** is retained for compatibility with earlier iOS app versions. It carries a `medicationDose` object:
 `medication` (string or null: the display name when resolvable),
 `medicationID` (optional UUID string or null), `status`
 (`taken`, `skipped`, `snoozed`, `notLogged`, or another HealthKit log status

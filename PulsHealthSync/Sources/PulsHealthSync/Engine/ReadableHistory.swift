@@ -232,9 +232,7 @@ public enum ReadableHistory {
     // MARK: - HealthKit
 
     /// The HealthKit object types to ask about for `identifiers`, mapped back
-    /// to the identifier each answers for. Medication doses are left out:
-    /// per-object types raise an Objective-C exception in HealthKit's bulk
-    /// authorization APIs, and this is one of them as far as anyone knows.
+    /// to the identifier each answers for.
     static func objectTypes(for identifiers: some Sequence<String>) -> [HKObjectType: String] {
         var types: [HKObjectType: String] = [:]
         let identifiers = Array(identifiers)
@@ -243,8 +241,7 @@ public enum ReadableHistory {
                 types[HKObjectType.activitySummaryType()] = identifier
                 continue
             }
-            guard !HealthTypeCatalog.usesPerObjectAuthorization(identifier),
-                  let type = HealthTypeCatalog.descriptor(for: identifier)?.sampleType
+            guard let type = HealthTypeCatalog.descriptor(for: identifier)?.sampleType
             else { continue }
             types[type] = identifier
         }

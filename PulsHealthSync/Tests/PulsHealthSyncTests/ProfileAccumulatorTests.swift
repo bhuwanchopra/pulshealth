@@ -151,7 +151,7 @@ import Testing
     // MARK: - Other kinds
 
     @Test func labelledKindsCountLabelsWithoutDurations() {
-        for kind in [SampleKind.ecg, .stateOfMind, .medicationDose] {
+        for kind in [SampleKind.ecg, .stateOfMind] {
             var acc = accumulator(kind, unit: nil)
             acc.add(sample(0, label: "a", length: 30))
             acc.add(sample(1, label: "a", length: 30))

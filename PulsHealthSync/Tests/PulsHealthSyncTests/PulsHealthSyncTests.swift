@@ -53,7 +53,6 @@ import Testing
         for descriptor in HealthTypeCatalog.definitions where descriptor.minimumIOS > .baseline {
             #expect(
                 [HealthTypeCatalog.sleepApneaEventIdentifier, HealthTypeCatalog.stateOfMindIdentifier,
-                 HealthTypeCatalog.medicationDoseIdentifier,
                  HealthTypeCatalog.heartRateVariabilityRMSSDIdentifier].contains(descriptor.identifier),
                 "\(descriptor.identifier) is gated above iOS \(HealthTypeDescriptor.IOSVersion.baseline); pin it here")
         }
@@ -89,9 +88,6 @@ import Testing
         #expect(ids.contains(HKSeriesType.workoutRoute().identifier))
         if #available(iOS 26.0, *) {
             #expect(!ids.contains(HKObjectType.medicationDoseEventType().identifier))
-            #expect(HealthTypeCatalog.descriptor(
-                for: HealthTypeCatalog.medicationDoseIdentifier
-            )?.needsPerObjectAuthorization == true)
         }
     }
 
@@ -109,7 +105,7 @@ import Testing
 
         if #available(iOS 26.0, *) {
             #expect(HealthTypeCatalog.bulkReadAuthorizationSampleTypes(
-                for: [HealthTypeCatalog.medicationDoseIdentifier]).isEmpty)
+                for: ["HKMedicationDoseEventTypeIdentifierMedicationDoseEvent"]).isEmpty)
         }
     }
 
@@ -122,6 +118,18 @@ import Testing
         #expect(!ids.contains(HKSeriesType.workoutRoute().identifier))
         #expect(ids.contains(HKWorkoutType.workoutType().identifier))
         #expect(types.count == 2)
+    }
+
+    @Test func upgradingRemovesOnlyMedicationDosesFromSelection() throws {
+        let retired = "HKMedicationDoseEventTypeIdentifierMedicationDoseEvent"
+        let steps = "HKQuantityTypeIdentifierStepCount"
+        for selection: Set<String> in [[retired, steps], [retired], [steps], []] {
+            let previous = SyncConfiguration(enabledTypes: selection)
+            let restored = try JSONDecoder.puls.decode(
+                SyncConfiguration.self, from: JSONEncoder.puls.encode(previous))
+            #expect(restored.enabledTypes == selection.subtracting([retired]))
+        }
+        #expect(HealthTypeCatalog.descriptor(for: retired) == nil)
     }
 
     @Test func configDecodesStateFilesWrittenBeforeRoutesToggle() throws {
@@ -219,14 +227,6 @@ import Testing
         #expect(roundTrip.userEmail == nil)
         #expect(roundTrip.userDateOfBirth == nil)
         #expect(roundTrip.userBiologicalSex == nil)
-    }
-
-    @Test func medicationTypesUsePerObjectAuthorization() {
-        if #available(iOS 26.0, *) {
-            let ids = Set(HealthTypeCatalog.perObjectReadAuthorizationObjectTypes.map(\.identifier))
-            #expect(ids.contains(HKObjectType.userAnnotatedMedicationType().identifier))
-            #expect(ids.contains(HKObjectType.medicationDoseEventType().identifier))
-        }
     }
 
     // MARK: Backfill order
@@ -935,10 +935,6 @@ import Testing
             #expect(HealthTypeCatalog.descriptor(
                 for: "HKCategoryTypeIdentifierSleepApneaEvent") != nil)
         }
-        if #available(iOS 26.0, *) {
-            #expect(HealthTypeCatalog.descriptor(
-                for: HealthTypeCatalog.medicationDoseIdentifier)?.kind == .medicationDose)
-        }
     }
 
     @Test func heartbeatEncodesAsPairArray() throws {
@@ -1007,17 +1003,10 @@ import Testing
             kind: "momentaryEmotion", valence: 0.35, valenceClassification: "slightlyPleasant",
             labels: ["calm", "grateful"], associations: ["family"]
         )
-        let dose = MedicationDoseDetail(
-            medication: "Ibuprofen", status: "taken",
-            scheduledAt: Date(timeIntervalSince1970: 1_700_000_000),
-            doseQuantity: 2, doseUnit: "count"
-        )
         #expect(try JSONDecoder.puls.decode(
             ECGDetail.self, from: JSONEncoder.puls.encode(ecg)) == ecg)
         #expect(try JSONDecoder.puls.decode(
             StateOfMindDetail.self, from: JSONEncoder.puls.encode(som)) == som)
-        #expect(try JSONDecoder.puls.decode(
-            MedicationDoseDetail.self, from: JSONEncoder.puls.encode(dose)) == dose)
     }
 
     @Test func enrichedWorkoutDetailRoundTrips() throws {

@@ -401,7 +401,7 @@ order they must ship in.
   `SyncStateStore`, and `SyncEventLog` are actors and views reach them through
   the `@MainActor` `AppModel`. Gate new OS features with `#available` the way
   existing code does (iOS 18 for State of Mind and effort scores, iOS 26 for
-  medication doses and `BGContinuedProcessingTask`); an API only in the iOS 27
+  `BGContinuedProcessingTask`); an API only in the iOS 27
   SDK also needs `#if compiler(>=6.4)`, because CI still builds with Xcode
   26.5. Only construct aggregate
   queries from `HealthTypeCatalog.allowedAggregateFunctions(for:)`; illegal

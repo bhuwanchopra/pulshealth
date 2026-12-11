@@ -62,15 +62,22 @@ class Runner:
     def prepare(self, runtime):
         # Retry only setup, before any test executes. Never reset shared devices
         # or restart CoreSimulator globally, which would disrupt other sessions.
+        #
+        # A first boot on a fresh CI runner is slow: in passing hosted runs
+        # bootstatus took 70-190 s, so a 180 s limit regularly cut a healthy boot
+        # short. Allow 10 minutes for it. After a slow first attempt CoreSimulator
+        # is still busy, and the retry's `simctl create` has been seen to take
+        # over a minute, so give create 3 minutes rather than 1.
         for attempt in range(2):
             try:
                 self.device = subprocess.check_output([
                     "xcrun", "simctl", "create", "PulsHealth-" + uuid.uuid4().hex[:10],
                     "com.apple.CoreSimulator.SimDeviceType.iPhone-17", runtime,
-                ], text=True, timeout=60).strip()
+                ], text=True, timeout=180).strip()
                 self.owned_devices.add(self.device)
                 self.command(["xcrun", "simctl", "boot", self.device], f"boot-{attempt}")
-                self.command(["xcrun", "simctl", "bootstatus", self.device, "-b"], f"bootstatus-{attempt}")
+                self.command(["xcrun", "simctl", "bootstatus", self.device, "-b"], f"bootstatus-{attempt}",
+                             timeout=600)
                 return
             except (RuntimeError, subprocess.SubprocessError) as error:
                 self.setup_errors.append(str(error))
@@ -98,7 +105,7 @@ class Runner:
         summary = json.loads(subprocess.check_output([
             "xcrun", "xcresulttool", "get", "test-results", "summary", "--path",
             str(self.artifacts / (component + ".xcresult")),
-        ], timeout=60))
+        ], timeout=180))
         write_json(self.artifacts / (component + "-summary.json"), summary)
         require_executed_tests(summary, focused=bool(only))
         return {key: summary.get(key, 0) for key in ("passedTests", "failedTests", "skippedTests", "totalTestCount")}

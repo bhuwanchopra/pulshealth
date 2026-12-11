@@ -268,6 +268,7 @@ extension HealthSyncEngine {
 
         let runStart = ContinuousClock.now
         let enricher = SeriesEnricher(healthStore: healthStore)
+        var streamAccess = WorkoutStreamAccess()
         do {
             // Ascending by endDate: the watermark advances workout-by-workout, so a
             // mid-phase timeout loses at most the in-flight workout.
@@ -277,7 +278,7 @@ extension HealthSyncEngine {
             for workout in workouts {
                 try Task.checkCancellation()
                 let prepared = try await enrichmentBatches(
-                    kind, for: workout, enricher: enricher, budget: budget, reason: reason)
+                    kind, for: workout, enricher: enricher, streamAccess: &streamAccess, budget: budget, reason: reason)
                 if prepared.batches.isEmpty {
                     // No enrichment, or unchanged acknowledged streams — trivially
                     // complete; still advance the watermark past it.
@@ -297,12 +298,14 @@ extension HealthSyncEngine {
             if fullPass {
                 await store.markWorkoutEnrichmentFullRecompute(kind, at: now)
             }
+            await logSkippedWorkoutMetrics(streamAccess)
             let elapsed = (ContinuousClock.now - runStart).seconds
             await eventLog.log(
                 .info, type: typeID,
                 "Workout \(kind.rawValue): \(totalWorkouts) workout(s), \(totalBatches) batch(es), \(String(format: "%.1f", elapsed))s\(fullPass ? " (full recompute)" : "")")
             notifyChanged()
         } catch {
+            await logSkippedWorkoutMetrics(streamAccess)
             switch PassFailure(error) {
             case .authorizationNotDetermined:
                 await store.recordWorkoutEnrichmentError(kind, error: SyncError.authorizationNotDetermined)
@@ -323,17 +326,26 @@ extension HealthSyncEngine {
         notifyChanged()
     }
 
+    func logSkippedWorkoutMetrics(_ access: WorkoutStreamAccess) async {
+        guard !access.undeterminedTypes.isEmpty else { return }
+        let metrics = access.undeterminedTypes.sorted().map {
+            HealthTypeCatalog.descriptor(for: $0)?.displayName ?? $0
+        }.joined(separator: ", ")
+        await eventLog.log(.warn, type: HealthTypeCatalog.workoutIdentifier,
+            "Workout streams: skipped metrics with undetermined Health access: \(metrics)")
+    }
+
     /// Build one workout's point-capped enrichment batches (route- or series-only).
     /// A single workout that exceeds the budget yields several batches; one with no
     /// enrichment yields none. Best-effort for *data* problems: a workout whose
     /// route or stream query fails on its own yields nothing rather than failing
     /// the phase. Errors that mean HealthKit could not be read at all (locked
-    /// device, undetermined access, cancellation) propagate instead — an empty
+    /// device, undetermined route access, cancellation) propagate instead — an empty
     /// result there is not "no enrichment", and the caller advances the watermark
     /// past every workout that yields no batches.
     private func enrichmentBatches(
         _ kind: WorkoutEnrichmentKind, for workout: HKWorkout,
-        enricher: SeriesEnricher, budget: Int, reason: SyncReason
+        enricher: SeriesEnricher, streamAccess: inout WorkoutStreamAccess, budget: Int, reason: SyncReason
     ) async throws -> (batches: [SyncBatch], fingerprints: [String: String]) {
         let deviceID = store.deviceID
         let typeID = HealthTypeCatalog.workoutIdentifier
@@ -360,7 +372,7 @@ extension HealthSyncEngine {
                           samples: [], deletions: [], routes: $0, series: [])
             }, [:])
         case .streams:
-            let payloads = try await enricher.seriesPayloads(for: workout)
+            let payloads = try await enricher.seriesPayloads(for: workout, access: &streamAccess)
             return try await prepareWorkoutStreams(payloads, budget: budget, reason: reason)
         }
     }

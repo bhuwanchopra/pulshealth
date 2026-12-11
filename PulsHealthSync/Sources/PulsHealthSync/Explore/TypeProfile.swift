@@ -85,7 +85,7 @@ public struct TypeProfile: Codable, Sendable, Equatable {
     /// Distribution of converted values; quantity types only.
     public var values: ValueDistribution?
     /// Per-label counts: category value, workout activity, ECG classification,
-    /// state-of-mind kind, medication dose status. Empty for quantity and
+    /// state-of-mind kind. Empty for quantity and
     /// heartbeat-series types.
     public var labelCounts: [LabelCount]
     /// Workout totals; workout type only.

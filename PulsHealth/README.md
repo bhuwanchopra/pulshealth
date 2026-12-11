@@ -45,7 +45,7 @@ group’s boundary clear; parent and child rows use the same background, alignme
 and icon size. Search results show each type’s category. Workouts has its own
 card between Sleep and Vitals.
 
-The type page’s **+** menu connects Explore to the other tabs. **Add to Export**
+The type page’s **Export** menu selects data for a one-time export. **Add to Export**
 selects the type in the current multi-type draft without creating files.
 Export starts with no types or aggregates selected each launch; Sync never
 preselects its export data. Its
@@ -54,13 +54,10 @@ selected types. Export’s Clear Selection removes draft choices, Cancel Export
 stops a running export, and an earlier completed file remains available until
 it is shared, deleted or replaced by a new export.
 
-**Add to Sync** opens a local sheet for raw readings, aggregates, or both.
-Aggregate function, interval and device choices stay with their series. Cancel
-leaves the shared draft unchanged. Add stages the selection; **Review** on Sync
-shows the destination and all pending edits before Apply. Undo one type’s edits
-or Discard All Changes to return to the applied configuration. A missing database
-is configured on Sync before applying. The new actions never start exports or
-uploads themselves.
+Explore never changes a connection’s data selection. Configure ongoing sync
+inside **Connections → your database**; data requests use the scope you review
+when joining. The export selection sheet offers raw readings, aggregates, or
+both. Cancel leaves the draft unchanged; adding data does not start an export.
 
 ## Free and Pro access
 
@@ -181,7 +178,7 @@ Sources/
 ├── AppModel.swift        @MainActor @Observable coordinator. Owns HealthSyncEngine +
 │                         BackgroundSyncScheduler; exposes statuses, events, server
 │                         stats, config; stages type toggles until Apply; handles
-│                         authorization (incl. iOS 26 per-object medication auth).
+│                         HealthKit authorization.
 │                         Turns an incoming puls:// link into a prompt and, once
 │                         accepted, a one-shot hand-off (confirmedPairing) to the
 │                         Database screen. Decides whether the first run's
@@ -190,8 +187,8 @@ Sources/
 │                         staging directory at launch, and runs the export's
 │                         Health-access step (applied selection, never the draft).
 ├── RootView.swift        TabView (Explore / Export / Sync / Settings). Owns the
-│                         Sync tab's path so an accepted pairing link lands on
-│                         Sync → Database; hosts the pairing and server-change
+│                         Connections tab's path so an accepted pairing link lands on
+│                         Connections → Database; hosts the pairing and server-change
 │                         prompts and presents OnboardingView on a first run.
 ├── Design/               The design system: TypeIcon (Health-style tile),
 │                         CardSection, ChartCard (a chart with its controls
@@ -217,15 +214,13 @@ Sources/
 │   │                       state), the analyses in flight (one per type, over
 │   │                       the past year, started the first time its page is
 │   │                       opened; kept until Refresh), and
-│   │                       deleteAll — what Settings → Privacy & Data → Delete
+│   │                       deleteAll — what Settings → Advanced → Delete
 │   │                       Analysis calls. Profiles persist in TypeProfileStore.
 │   ├── TypePageView.swift  The Type page: the analysis (started on open),
 │   │                       stat tiles, the value distribution, samples over
 │   │                       time, sources and devices, cadence; an aggregate
 │   │                       preview (quantity types, after an analysis) with
-│   │                       Add to Export and Add to Sync; and,
-│   │                       for a synced type, the sync details
-│   │                       (TypeSyncDetailsSections).
+│   │                       Add to Export. Connection settings stay in Connections.
 │   ├── ExploreCharts.swift The page's Swift Charts: the histogram (over the
 │   │                       middle of the data, with the article's typical
 │   │                       range behind it for discrete types), daily
@@ -256,7 +251,7 @@ Sources/
 │                         in flight (progress, cancel, idle-timer and background-task assertion),
 │                         the finished export, and the lifetime of its staged
 │                         files. A run outlives the screen that started it.
-├── SyncView.swift        The Sync tab. No database applied: the first-time
+├── SyncView.swift        The Connections tab. No database applied: the first-time
 │                         screen (SyncIntro). Otherwise the status
 │                         card (host, or "PulsHealth Database · host"; last sync,
 │                         backfill progress + ETA, failing count, which types
@@ -271,16 +266,15 @@ Sources/
 │                         until Show All; pull-to-refresh and the error alert;
 │                         then rows to Database and Activity. The
 │                         PendingChangesBar sits on this tab.
-├── ServerSettingsView.swift  Sync → Database: Your Own Server first, then
+├── ServerSettingsView.swift  Connections → Database: Your Own Server first, then
 │                         PulsHealth Managed Server (none checked until
 │                         authenticated). Managed: restores the Settings account or
 │                         opens sign-in; Use PulsHealth Server pairs with its native credential.
 │                         Create Account explains full capacity and the waitlist.
 │                         Pairing returns a code — its database named
 │                         — tested above Save & Apply; once applied, Manage
-│                         Account, Connect an AI Assistant (docs, in
-│                         Safari). Saved Databases offers Switch and Unpair. Account deletion stays
-│                         under Settings → Privacy & Data. Your own: the Database
+│                         Account (in Safari). Saved Databases offers Switch and Unpair. Account deletion stays
+│                         under Settings → User. Your own: the Database
 │                         URL and Token fields (validated: https, or http for
 │                         local-network hosts only; held in a
 │                         ServerFieldsDraft until Save & Apply, with Scan /
@@ -301,7 +295,7 @@ Sources/
 │                         sign-up), the privacy-policy
 │                         link, the sign-in callback scheme, and what a
 │                         sign-in sheet's callback or error means.
-├── ActivityView.swift    Sync → Activity: segmented Log / Background over
+├── ActivityView.swift    Connections → Activity: segmented Log / Background over
 │                         LogView and BackgroundActivityView, with a shared
 │                         diagnostics Export button on both segments.
 ├── LogView.swift         Live filterable event stream (level + type filters).
@@ -310,7 +304,7 @@ Sources/
 │                         gap, expired/interrupted count, per-trigger rollups, a
 │                         recent-wakes list. ActivityView exports wakes
 │                         (CSV+JSON) + the event log (JSON) for offline analysis.
-├── RawSamplesPickerView.swift  Sync → Raw Samples → Edit: ~80 types grouped
+├── RawSamplesPickerView.swift  Connections → Raw Samples → Edit: ~80 types grouped
 │                         by category, every one a switch (raw samples only;
 │                         workout routes and enhanced data under Workouts);
 │                         All Types / Common Set / None. Also TypePresets and
@@ -346,7 +340,7 @@ Sources/
 │                           HealthExplorer.aggregatePreview, shared with the
 │                           Type page) and how many values it makes. Nothing
 │                           is added until Add.
-├── TypeDetailView.swift  Sync → type: a header (icon, name, activity) over
+├── TypeDetailView.swift  Connections → type: a header (icon, name, activity) over
 │                         TypeSyncDetailsSections — anchor/activity/rate/ETA,
 │                         volume counters, timeline, server-side counts
 │                         (GET /v1/stats) and the reconcile action, both shown
@@ -357,41 +351,33 @@ Sources/
 │                         (`TypeSyncStatus.cooldownUntil`) reads "Paused until
 │                         <time>" here, in its TypeRow and on the status card,
 │                         next to its error, and Sync Now is the way out.
-├── SettingsView.swift    PulsHealth Free/Pro plan row, User row, Data Requests
-│                         (create or open/scan a request, with a group-use
-│                         explanation), Sync (start date, backfill trigger, reset
-│                         all anchors — shown only once a server is applied),
-│                         Performance (concurrency, batch size), Save & Apply
-│                         (only while those or the User page have unapplied
-│                         edits), Privacy & Data (Health Access, which opens
-│                         the app's page in iOS Settings; delete a staged
-│                         export), Developer (benchmark and "Validate Aggregate
-│                         Functions", visible only in Developer Mode) and About
-│                         (version, replay onboarding, Write a Review and four
-│                         Links — the documentation, the
-│                         privacy policy, the GitHub repository and its issue
-│                         tracker — that open in Safari). Privacy & Data also
-│                         carries Delete PulsHealth Account, always. Tap Version
-│                         seven times and confirm to enable Developer Mode;
-│                         its section includes Disable Developer Mode. Stored
-│                         analysis summaries are removed when deleting the app.
-│                         Also UserView and the server-change prompt. The
-│                         database is not here; it is the Sync tab's.
+├── SettingsView.swift    Account and plan; Support PulsHealth (review and issue
+│                         links); Preferences (Performance and optional Developer
+│                         tools); Help & About (version without build number,
+│                         onboarding, documentation, privacy and source links).
+│                         Performance is one tap away; technical controls stay
+│                         on that page. Data requests live in Connections and
+│                         staged export deletion stays on Export. Account deletion
+│                         is under User, including when not signed in.
+│                         Connection settings owns Sync settings for the active
+│                         destination (history, backfill, reset and Health access).
+│                         Tap Version seven times to enable developer tools.
+│                         Also UserView and ServerChangePrompt.
 ├── OnboardingView.swift  First run: four pages swiped in a paging ScrollView,
 │                         no database asked for. "Unlock your Health Data"
 │                         (Explore, Export, Sync); one-time exports; "Always
-│                         in sync" (database setup is later in the Sync tab);
+│                         in sync" (database setup is later in the Connections tab);
 │                         then "Which Health data would you like to use?"
 │                         (iOS's sheet for TypePresets.common). The final
 │                         Health page cannot be skipped: its neutral Continue
 │                         button or a swipe past the end presents the sheet,
 │                         then applies the selection and finishes only after
 │                         an answer (root CLAUDE.md). A puls:// link during the
-│                         flow waits until it ends, then Sync → Database
+│                         flow waits until it ends, then Connections → Database
 │                         opens with the fields filled. Settings →
 │                         About → "Show Onboarding Again" replays it
 │                         (with a Close button) for testing.
-├── SyncIntro.swift       The Sync tab with no database applied: "Always in
+├── SyncIntro.swift       The Connections tab with no database applied: "Always in
 │                         Sync" (automatic, whole history, use it your way,
 │                         you stay in control), then two cards — PulsHealth
 │                         Database (Sign In or Create Account) and Your Own
@@ -400,7 +386,7 @@ Sources/
 │                         opens the Database screen with that option chosen;
 │                         nothing is applied from here.
 ├── PairingScannerView.swift  AVFoundation QR sheet feeding PairingPayload.parse.
-│                         Used by Sync → Database (its Scan Pairing Code, or a
+│                         Used by Connections → Database (its Scan Pairing Code, or a
 │                         route with scan: true, opens it). Handles
 │                         not-yet-asked, denied, and no-camera, each with a
 │                         "Type It Instead" way out; no frame is ever stored.
@@ -466,10 +452,10 @@ HostedTests/              XCTest bundle hosted in the app (HealthKit entitlement
   delivers. Only the host is logged, never the link or token. Accepting during
   the first run parks the payload in `confirmedPairing` and the flow's last
   page says a link is waiting; when the flow ends, and at any other time, the
-  app switches to the Sync tab and pushes Sync → Database, popping anything
+  app switches to the Connections tab and pushes Connections → Database, popping anything
   pushed there.
 - **The PulsHealth database.** The developer's own instance, which anyone may
-  ask to join (`web/README.md`, "Access requests"), offered on Sync →
+  ask to join (`web/README.md`, "Access requests"), offered on Connections →
   Database next to your own. The app holds one address for it,
   `PulsHealthDatabase.viewerURL`; the database's own URL, the token and the
   user ID come back from the viewer's account page as an ordinary pairing
@@ -495,7 +481,7 @@ HostedTests/              XCTest bundle hosted in the app (HealthKit entitlement
   (`PulsHealthDatabase.domain`). The sheet is a browser, so any page it
   reached could send a `puls://pair` link: a code for a host outside the
   domain is filled into Your Own Database with a warning naming the host,
-  and is never called the PulsHealth database. Where it is, the Sync tab
+  and is never called the PulsHealth database. Where it is, the Connections tab
   and the Database screen show its host beside the name. A code opened from the account page in
   Safari (the invite email leads there) is an ordinary incoming link instead:
   confirmed, filled into Your Own Database and, to the app, any database —
@@ -504,14 +490,14 @@ HostedTests/              XCTest bundle hosted in the app (HealthKit entitlement
   Switching restores that receiver’s own progress; unpairing deletes only its
   local connection, credential and progress. Already uploaded data remains on
   the server. Emptying the URL disconnects without selecting another receiver. Delete PulsHealth Account (App Review 5.1.1(v)) opens the
-  account page's `#delete-account` section from Settings → Privacy & Data, whose Delete my account does the
-  rest. It remains under Settings → Privacy & Data whether or not this iPhone
+  account page's `#delete-account` section from Settings → User, whose Delete my account does the
+  rest. It remains under Settings → User whether or not this iPhone
   is connected, since an iPhone
   paired through Safari is not marked.
 - **Without a database.** The first-run flow never asks for one: it asks for
   Health access for the starter set, and Start Exploring applies it. Nothing
   syncs (`AppModel.configured` needs a database URL in the applied
-  configuration), the Sync tab shows its first-time screen (`SyncIntro`) instead
+  configuration), the Connections tab shows its first-time screen (`SyncIntro`) instead
   of a status, and the Explore and Export tabs work regardless.
 - **The Export tab** writes a selection of its own — `ExportDraft`: types,
   aggregates, workout switches, a preset or custom range, the format
@@ -523,9 +509,7 @@ HostedTests/              XCTest bundle hosted in the app (HealthKit entitlement
   throwaway engine and never touches the app's sync state (root `CLAUDE.md`,
   "Export never shares sync state"). Before a run the app requests Health
   access for any type in the draft iOS still reports as undetermined — the
-  draft can hold types no Apply has asked about — skipping types iOS refuses
-  to list, and never presenting the medication picker (the screen says when
-  Medication Doses is in the draft but that picker has not been answered) —
+  draft can hold types no Apply has asked about — skipping types iOS refuses to list,
   then holds the screen awake and a background-task assertion until it ends.
   A partial export (`isComplete == false`) is shown as
   **Export incomplete** with the types that failed, and says so when the app
@@ -553,7 +537,7 @@ HostedTests/              XCTest bundle hosted in the app (HealthKit entitlement
 - A newly enabled type with no anchor auto-backfills from the configured start date;
   a newly added aggregate config with no watermark does the same.
 - Aggregates are independent of raw sync (a type can sync only its daily sum, no raw
-  samples), which is why the Sync tab gives each its own section and picker —
+  samples), which is why the Connections tab gives each its own section and picker —
   authorization and observer registration cover the union of both. Nothing
   adds aggregates by itself: a type switched on under Raw Samples sends raw
   samples only, an update leaves an install's aggregates as they were (the
@@ -590,7 +574,7 @@ HostedTests/              XCTest bundle hosted in the app (HealthKit entitlement
   `CLAUDE.md`, "Limited history access"). The app's part: it re-reads the dates
   at launch (without holding up the launch), on every foreground (where a
   change made in Settings shows up) and after every permission sheet — Apply's,
-  an analysis's, an export's (`AppModel.refreshReadableHistory`); the Sync tab shows a
+  an analysis's, an export's (`AppModel.refreshReadableHistory`); the Connections tab shows a
   "Limited Health history" card naming the types, the date and the Settings
   path, with the existing Open Health Settings button; the Type page says an
   analysis covers only from that date, and the aggregate preview why its
@@ -610,12 +594,12 @@ HostedTests/              XCTest bundle hosted in the app (HealthKit entitlement
   "running" at the next launch means the app was killed mid-wake) — about 10k
   wakes, months of them. Each wake's id and trigger ride the upload as
   `X-Wake-ID`/`X-Wake-Trigger` headers, so the server's `batches` rows join
-  back to the device records. **Sync → Activity → Log or Background → Export** shares
+  back to the device records. **Connections → Activity → Log or Background → Export** shares
   the wakes (CSV and JSON) and the event log (JSON).
 
 ## App Store reviews
 
-Settings → About → Write a Review permanently opens Apple's review page.
+Settings → Support PulsHealth → Write a Review permanently opens Apple's review page.
 Automatic requests use Apple's native StoreKit prompt, with no custom prompt
 or satisfaction question. Requests are offered at these pauses:
 

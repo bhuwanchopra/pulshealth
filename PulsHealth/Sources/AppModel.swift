@@ -8,8 +8,6 @@ import PulsHealthSync
 protocol HealthAccessRequesting: Sendable {
     func authorizationNeeded(for identifiers: [String]) async -> Bool
     func requestAuthorization(for identifiers: [String]) async throws -> HealthAccessRequestOutcome
-    @available(iOS 26.0, *)
-    func requestMedicationAuthorization() async throws
     func startObserving() async
     func refreshReadableHistory(force: Bool) async -> [String: Date]
     func syncTypes(_ identifiers: [String], reason: SyncReason) async
@@ -38,11 +36,13 @@ final class AppModel {
     /// outlives the screen that started it (`ExportModel`).
     let subscriptions: SubscriptionStore
     /// Add Database stages a new destination on Sync; only Apply saves it.
+    var initialSyncReviewRequested = UUID()
     var isSettingUpInitialSync = false
     var showsPro = false
     var proContext: ProContext = .plan
     let export = ExportModel()
     let dataRequests = DataRequestModel()
+    let sharing = SharingModel()
     /// Shared on-device review timing, independent of sync and export state.
     let reviews: ReviewRequests
     /// The Explore tab: what HealthKit holds per type, and the analyses
@@ -86,13 +86,13 @@ final class AppModel {
     /// + `uuids`, the per-type server rows need `stats`.
     private(set) var serverCapabilities: ServerCapabilities?
     /// The last Test Connection this session and the URL it ran against, so
-    /// the Sync tab can say what is known about the applied server without
+    /// the Connections tab can say what is known about the applied server without
     /// testing again. Not persisted: a fresh launch knows nothing.
     private(set) var lastConnectionTest: ConnectionTestRecord?
     /// The live editing draft bound by the Raw Samples and Aggregates pickers,
     /// the Database screen and Settings.
     var config = SyncConfiguration()
-    /// Snapshot of what's actually been pushed to the engine. The Sync tab's
+    /// Snapshot of what's actually been pushed to the engine. The Connections tab's
     /// pickers edit `config` freely; changes only reach the engine (and start
     /// backfilling) when `applyChanges()` advances this to match.
     private(set) var appliedConfig = SyncConfiguration()
@@ -116,7 +116,7 @@ final class AppModel {
     /// iOS 27 limited history access: the applied types HealthKit lets the
     /// app read only from a date on, by identifier, as of the last look
     /// (`refreshReadableHistory`). Empty when nothing is limited, and always
-    /// before iOS 27. Drives the Sync tab's notice.
+    /// before iOS 27. Drives the Connections tab's notice.
     private(set) var readableHistory: [String: Date] = [:]
 
     /// Every enabled type has completed at least one sync and not one of them
@@ -145,7 +145,7 @@ final class AppModel {
     /// (`SyncStateStore.isReadOnly`): it existed but could not be read, which
     /// happens when iOS prewarms the app before the first unlock after a
     /// restart. The store then shows an empty configuration and saves nothing
-    /// for the rest of the process, so the Sync tab and Settings say so
+    /// for the rest of the process, so the Connections tab and Settings say so
     /// (`StateUnreadableNotice`) and Apply is refused rather than taking a
     /// setup that would vanish. Reloading in place is not attempted: the
     /// engine's transport, the observer registration and this model's own
@@ -176,7 +176,7 @@ final class AppModel {
     /// Set by `handleIncomingURL`, cleared by the prompt's buttons. A link
     /// fills nothing until the user has answered this (`PairingLinkPromptModifier`).
     private(set) var pairingLinkPrompt: PairingLinkPrompt?
-    /// A pairing link the user accepted, waiting for Sync → Database to collect
+    /// A pairing link the user accepted, waiting for Connections → Database to collect
     /// it with `takeConfirmedPairing()` — after the first-run flow, if that is
     /// up (`pairingAwaitsSyncTab`). A hand-off rather than a write into
     /// `config`: the screen keeps the URL and token as local text until Save &
@@ -198,10 +198,6 @@ final class AppModel {
     /// Apply may ask again; Settings → Privacy & Security → Health is the
     /// other way back.
     @ObservationIgnored private var declinedTypes: Set<String> = []
-
-    /// True while a medication access request is scheduled or in flight, so a
-    /// second Apply doesn't stack another one on top of it.
-    @ObservationIgnored private var requestingMedicationAccess = false
 
     private var started = false
 
@@ -225,6 +221,7 @@ final class AppModel {
         self.healthAccess = healthAccess ?? engine
         self.capabilitiesReader = capabilitiesReader ?? engine
         self.explore = ExploreModel(engine: engine)
+        sharing.accessPolicy = { [subscriptions] in await subscriptions.currentPolicy() }
         dataRequests.accessPolicy = { [subscriptions] in await subscriptions.currentPolicy() }
         // An analysis can show the permission sheet too; what it answered
         // for history (iOS 27) is recorded the same way as after Apply's.
@@ -252,7 +249,7 @@ final class AppModel {
     }
 
     var reviewRequestsBlocked: Bool {
-        subscriptions.showsGiftWelcome || showsPro || isSettingUpInitialSync || showsOnboarding || dataRequests.pending != nil || dataRequests.isBusy || pendingServerChange != nil || pairingLinkPrompt != nil
+        subscriptions.showsGiftWelcome || showsPro || isSettingUpInitialSync || showsOnboarding || dataRequests.pending != nil || dataRequests.isBusy || sharing.invitation != nil || sharing.busy || !sharing.running.isEmpty || pendingServerChange != nil || pairingLinkPrompt != nil
             || pairingAwaitsSyncTab || lastErrorMessage != nil || stateFileUnreadable
             || needsAuthorization || isSyncingAll || backfillActive || export.isRunning
             || statuses.contains(where: { $0.activity == .syncing })
@@ -483,7 +480,7 @@ final class AppModel {
         // must never commit a database still waiting for Sync's review.
         if isSettingUpInitialSync {
             completeOnboarding()
-            lastErrorMessage = "Finish setting up your database on the Sync tab and tap Apply to start its first sync."
+            lastErrorMessage = "Finish setting up your database on the Connections tab and tap Apply to start its first sync."
             return
         }
         defaults.set(true, forKey: Self.onboardingCompletedKey)
@@ -529,7 +526,7 @@ final class AppModel {
     /// nothing to ask.
     func onboardingHealthAccessPending() async -> Bool {
         await start()
-        let enabled = config.observedTypeIdentifiers.subtracting(declinedTypes).sorted()
+        let enabled = syncReadIdentifiers.subtracting(declinedTypes).sorted()
         guard !enabled.isEmpty, await healthAccess.authorizationNeeded(for: enabled) else { return false }
         let pending = await pendingTypes(among: enabled)
         return !Set(pending).isSubset(of: undeterminableTypes)
@@ -539,7 +536,7 @@ final class AppModel {
 
     /// What the Export tab exports: its own draft (`ExportModel.draft`),
     /// initially empty and edited on the tab or from Explore. It is not the
-    /// Sync tab's draft: what is chosen there counts only after Apply, and
+    /// Connections tab's draft: what is chosen there counts only after Apply, and
     /// what is chosen here never reaches the sync at all.
     var exportSelection: ExportSelectionSummary {
         ExportSelectionSummary(selection: export.draft.selection())
@@ -552,17 +549,6 @@ final class AppModel {
     /// multi-minute run that looks hung. Incremental syncs are small and are
     /// not waited for.
     var exportBlockedByBackfill: Bool { backfillActive }
-
-    /// Medication Doses is in the export draft but this install has never got
-    /// the per-object picker on screen, so the export will find no doses.
-    /// Apply schedules that picker for any synced selection that includes the
-    /// type. Export only *says* so — it must not present the picker itself,
-    /// least of all on a path it awaits (see `scheduleMedicationAccessRequest`).
-    var exportLacksMedicationAccess: Bool {
-        guard #available(iOS 26.0, *) else { return false }
-        return export.draft.types.contains(HealthTypeCatalog.medicationDoseIdentifier)
-            && !defaults.bool(forKey: Self.medicationAuthRequestedKey)
-    }
 
     func showPro(_ context: ProContext = .plan) {
         proContext = context
@@ -641,24 +627,19 @@ final class AppModel {
 
     /// The export's permission step. `HealthExporter` never prompts, and a type
     /// whose access was never requested comes back as a failure, so anything in
-    /// the export draft (its types and its series' types) that iOS still
+    /// the export draft (raw types, aggregates, and workout stream metrics) that iOS still
     /// reports as undetermined is asked for first — one sheet, the same request
     /// Apply makes.
     ///
     /// The draft is built on the tab, so unlike the applied selection it can
     /// hold types no Apply has asked about; this is where they are asked for.
-    /// Two rules carry over from Apply: types iOS refuses to put in the sheet
-    /// are not asked for again (it would only flash — they show up in the
-    /// export's failures, with the hint already on the Explore tab), and the
-    /// medication picker is not requested here at all.
+    /// As in Apply, skip types iOS refuses to list in the sheet.
     ///
     /// It does not touch `authorizationRequested`: that flag gates observer
     /// registration and background scheduling, which are the sync's business.
     func requestHealthAccessForExport(selection requested: ExportSelection? = nil) async {
         let selection = requested ?? export.draft.selection()
-        let selected = selection.types
-            .union(selection.aggregates.map(\.typeIdentifier))
-            .sorted()
+        let selected = selection.readAuthorizationIdentifiers.sorted()
         guard !selected.isEmpty, await healthAccess.authorizationNeeded(for: selected) else { return }
         let pending = await pendingTypes(among: selected)
         guard !Set(pending).isSubset(of: undeterminableTypes.union(declinedTypes)) else { return }
@@ -684,14 +665,18 @@ final class AppModel {
 
     // MARK: - Actions
 
+    private var syncReadIdentifiers: Set<String> {
+        ExportSelection(configuration: config).readAuthorizationIdentifiers
+    }
+
     /// Recomputes the Explore tab's "access incomplete" warning. Scoped to the
-    /// types the user actually enabled (raw-sync ∪ aggregates): unselected
+    /// types needed for raw sync, aggregates, and enhanced workouts: unrelated
     /// catalog types staying undetermined is normal and must never raise a
     /// warning — only enabled types whose syncs would fail matter.
     private func refreshNeedsAuthorization() async {
         // A type declined on iOS 27's history page is as answered as one
         // declined on the first page, which iOS reports as determined.
-        let enabled = config.observedTypeIdentifiers.subtracting(declinedTypes).sorted()
+        let enabled = syncReadIdentifiers.subtracting(declinedTypes).sorted()
         needsAuthorization = enabled.isEmpty
             ? false
             : await healthAccess.authorizationNeeded(for: enabled)
@@ -709,10 +694,10 @@ final class AppModel {
             .filter { observed.contains($0.key) }
     }
 
-    /// Observed types (raw-sync ∪ enabled aggregates) that iOS still reports as
+    /// Types needed by the current sync selection that iOS still reports as
     /// never-determined, one by one.
     private func pendingEnabledTypes() async -> [String] {
-        await pendingTypes(among: config.observedTypeIdentifiers.subtracting(declinedTypes).sorted())
+        await pendingTypes(among: syncReadIdentifiers.subtracting(declinedTypes).sorted())
     }
 
     private func pendingTypes(among identifiers: [String]) async -> [String] {
@@ -752,13 +737,13 @@ final class AppModel {
     }
 
     /// The app's single HealthKit permission prompt. Called from Apply/Save when
-    /// a configuration is pushed to the engine: any enabled type (raw-sync or
-    /// aggregate-only) whose read access iOS still reports as undetermined is
+    /// a configuration is pushed to the engine: any required type whose
+    /// read access iOS still reports as undetermined is
     /// requested now, in one sheet, before we start reading. The Explore tab only
     /// *warns* about missing access — it never prompts. Idempotent: once a type
     /// is determined it isn't asked again, so re-applying never re-prompts.
     func requestAccessForEnabledTypesIfNeeded() async {
-        let enabled = config.observedTypeIdentifiers.sorted()
+        let enabled = syncReadIdentifiers.sorted()
         if !enabled.isEmpty, await healthAccess.authorizationNeeded(for: enabled) {
             // If everything still pending is known-unpromptable (the iOS 26.5
             // blood-pressure regression), asking again just flashes the sheet —
@@ -794,12 +779,6 @@ final class AppModel {
             // reinstall until the user tapped Apply again in each session.
             if !enabled.isEmpty { markAuthorizationRequested() }
         }
-        // Medications use a separate per-object sheet (the user picks which
-        // medications the app may read). It follows the bulk one so the main
-        // grant always comes first — but it is started, never awaited, because
-        // iOS can swallow its presentation and never call back
-        // (`scheduleMedicationAccessRequest()`).
-        scheduleMedicationAccessRequest()
         await refreshNeedsAuthorization()
     }
 
@@ -846,12 +825,16 @@ final class AppModel {
     @discardableResult
     func applyConfiguration(
         syncNewTypes: Bool = false, serverChangeConfirmed: Bool = false, wholeHistory: Bool = false,
-        clearAuthToken: Bool = false
+        clearAuthToken: Bool = false, expectedDestinationID: UUID? = nil
     ) async -> Bool {
+        if let id = expectedDestinationID, !canEditConnectionSyncSettings(id) {
+            lastErrorMessage = "Review or discard changes for a different connection before applying these sync settings."
+            return false
+        }
         // Other screens share this draft. Their plain Save must not silently
         // commit a new database without the Sync screen's first-backfill Apply.
         guard !isSettingUpInitialSync || wholeHistory else {
-            lastErrorMessage = "Finish setting up your database on the Sync tab and tap Apply to start its first sync."
+            lastErrorMessage = "Finish setting up your database on the Connections tab and tap Apply to start its first sync."
             return false
         }
         guard connectionEditCanStart() else { return false }
@@ -864,6 +847,12 @@ final class AppModel {
             }
         }
         guard connectionEditCanStart() else { return false }
+        // The subscription lookup suspends; a switch or draft edit in the
+        // meantime must not let this connection's controls apply another one.
+        if let id = expectedDestinationID, !canEditConnectionSyncSettings(id) {
+            lastErrorMessage = "Review or discard changes for a different connection before applying these sync settings."
+            return false
+        }
         isUpdatingConnection = true
         defer { isUpdatingConnection = false }
         // Nothing applied now would be saved (the store is read-only this
@@ -1035,6 +1024,36 @@ final class AppModel {
         }
     }
 
+    func canEditConnectionSyncSettings(_ id: UUID) -> Bool {
+        guard activeDestinationID == id,
+              let destination = savedDestinations.first(where: { $0.id == id }) else { return false }
+        return ServerIdentity(configuration: config) == destination.identity
+            && ServerIdentity(configuration: appliedConfig) == destination.identity
+    }
+
+    func connectionName(_ destination: SavedSyncDestination) -> String {
+        destination.name ?? (destination.id == activeDestinationID && usesPulsHealthDatabase
+                            ? "PulsHealth database" : destination.identity.serverLabel)
+    }
+
+    @discardableResult
+    func renameDestination(id: UUID, name: String) async -> Bool {
+        guard !isUpdatingConnection else { return false }
+        guard !stateFileUnreadable else { lastErrorMessage = StateUnreadableNotice.message; return false }
+        isUpdatingConnection = true
+        defer { isUpdatingConnection = false }
+        do {
+            try await engine.store.renameDestination(id: id, name: name)
+            connectionGeneration += 1
+            await refresh()
+            lastErrorMessage = nil
+            return true
+        } catch {
+            lastErrorMessage = error.localizedDescription
+            return false
+        }
+    }
+
     @discardableResult
     func switchDestination(id: UUID) async -> Bool {
         guard connectionEditCanStart() else { return false }
@@ -1129,6 +1148,19 @@ final class AppModel {
 
     // MARK: - Pairing links
 
+    /// Keep the reviewed request stable until it is dismissed, regardless of delivery method.
+    func openRequestLink(_ text: String) throws {
+        guard dataRequests.pending == nil, !dataRequests.isBusy, sharing.invitation == nil else {
+            throw CollectionError("Finish or close the current request before opening another.")
+        }
+        switch try RequestInvitation(text) {
+        case .file:
+            dataRequests.open(text.trimmingCharacters(in: .whitespacesAndNewlines))
+        case .collection(let invitation):
+            sharing.invitation = invitation
+        }
+    }
+
     /// Entry point for `onOpenURL`: a tapped `puls://pair?…` link, or the same
     /// string read from the server's QR code by the iOS Camera app.
     ///
@@ -1139,8 +1171,10 @@ final class AppModel {
     /// values go nowhere until the user accepts, and then only as far as a scan
     /// would take them: into the server fields, tested, not applied.
     func handleIncomingURL(_ url: URL) {
-        if url.scheme == "puls", url.host == "request" {
-            dataRequests.open(url.absoluteString)
+        if (url.scheme == "puls" && ["collection", "request"].contains(url.host ?? "")) ||
+            (url.scheme == "https" && url.host == PulsHealthDatabase.viewerURL.host && url.path.hasPrefix("/collect/")) {
+            do { try openRequestLink(url.absoluteString) }
+            catch { dataRequests.error = error.localizedDescription }
             return
         }
         guard url.scheme?.lowercased() == PairingPayload.scheme else { return }
@@ -1178,14 +1212,14 @@ final class AppModel {
     /// shown rather than when the link arrived: a link that lands during the
     /// flow's final Apply is only presented once the cover is down, and by
     /// then both halves of the answer have changed — a server is applied, and
-    /// accepting leads to Sync → Database, not into the flow.
+    /// accepting leads to Connections → Database, not into the flow.
     func pairingConfirmation(for payload: PairingPayload) -> PairingConfirmation {
         PairingConfirmation(
             payload: payload,
             // The *applied* server: where data goes today, not a half-typed draft.
             currentServerURL: appliedConfig.serverURL,
             currentUserID: appliedConfig.userID,
-            // Always Sync → Database: the first-run flow has no database step
+            // Always Connections → Database: the first-run flow has no database step
             // any more, so a link accepted during it waits for the flow to end and
             // lands there (`pairingAwaitsSyncTab`).
             destination: .settings)
@@ -1220,14 +1254,14 @@ final class AppModel {
     // MARK: - The PulsHealth database
 
     /// Whether the applied database is the PulsHealth database, paired by
-    /// signing in on Sync → Database (`PulsHealthDatabase`), to a database
+    /// signing in on Connections → Database (`PulsHealthDatabase`), to a database
     /// under the viewer's domain. Derived from the applied configuration — it
-    /// ends the moment the app points anywhere else — so the Sync tab and the
+    /// ends the moment the app points anywhere else — so the Connections tab and the
     /// Database screen can name it, always beside its host.
     var usesPulsHealthDatabase: Bool { PulsHealthDatabase.isSignedIn(appliedConfig) }
 
     /// Logs a pairing code the PulsHealth sign-in sheet handed back. Like a
-    /// confirmed link it only fills Sync → Database's fields; Save & Apply
+    /// confirmed link it only fills Connections → Database's fields; Save & Apply
     /// applies it. The host only, never the code: it carries the token.
     func noteSignInPairing(_ payload: PairingPayload) {
         let label = pairingConfirmation(for: payload).serverLabel
@@ -1237,9 +1271,9 @@ final class AppModel {
         }
     }
 
-    /// True while an accepted link is waiting for Sync → Database, i.e. the
+    /// True while an accepted link is waiting for Connections → Database, i.e. the
     /// first-run flow is not the one that should take it. RootView switches to
-    /// the Sync tab and pushes the Database screen on this.
+    /// the Connections tab and pushes the Database screen on this.
     var pairingAwaitsSyncTab: Bool { confirmedPairing != nil && !showsOnboarding }
 
     /// One-shot: the screen that fills its fields from the payload takes it.
@@ -1250,10 +1284,10 @@ final class AppModel {
 
     // MARK: - Staged Sync changes
 
-    /// True while the Sync tab's draft differs from what's applied to the
+    /// True while the Connections tab's draft differs from what's applied to the
     /// engine. Scoped to the fields its pickers edit (raw types, aggregates,
     /// workout routes) so Settings-only edits don't trip the Apply bar. Drives
-    /// the pending-changes bar on the Sync tab.
+    /// the pending-changes bar on the Connections tab.
     var hasPendingChanges: Bool {
         config.enabledTypes != appliedConfig.enabledTypes
             || config.aggregates != appliedConfig.aggregates
@@ -1297,7 +1331,7 @@ final class AppModel {
         return parts.isEmpty ? "configuration" : parts.joined(separator: " · ")
     }
 
-    /// Commits the Sync tab's staged draft: pushes it to the engine and starts
+    /// Commits the Connections tab's staged draft: pushes it to the engine and starts
     /// backfilling newly enabled types/aggregates. Mirrors Settings' Save & Apply.
     func applyChanges() async {
         await applyConfiguration(syncNewTypes: true)
@@ -1363,7 +1397,7 @@ final class AppModel {
         // a second one would run alongside it (the button is disabled on
         // `backfillActive` too — this is the model's own guard).
         guard !continuedBackfillPending, typesBackfilling == 0 else {
-            lastErrorMessage = "A backfill is already running. It continues in the background; its progress is on the Sync tab."
+            lastErrorMessage = "A backfill is already running. It continues in the background; its progress is on the Connections tab."
             return
         }
         // iOS 26: run as a continued-processing task so the backfill keeps going
@@ -1418,76 +1452,6 @@ final class AppModel {
         } catch {
             lastErrorMessage = error.localizedDescription
         }
-    }
-
-    private static let medicationAuthRequestedKey = "medicationAuthRequested"
-
-    /// True while the per-object medication sheet still has to be shown: the type
-    /// is enabled and this install has never asked. One-shot per install, like
-    /// the main grant.
-    private var medicationAccessNeeded: Bool {
-        guard #available(iOS 26.0, *) else { return false }
-        return config.enabledTypes.contains(HealthTypeCatalog.medicationDoseIdentifier)
-            && !defaults.bool(forKey: Self.medicationAuthRequestedKey)
-    }
-
-    /// Medications need HealthKit's per-object authorization sheet (the user picks
-    /// which medications the app may read). Apply *starts* it and moves on; it is
-    /// deliberately never awaited.
-    ///
-    /// iOS presents this picker on top of whatever HealthKit view controller is on
-    /// screen, and presenting it into one that is still tearing down — the bulk
-    /// permission sheet Apply just showed — fails ("whose view is not in the window
-    /// hierarchy") *without ever calling back*. Awaited inline, that deadlocked the
-    /// first run: `finishOnboarding` never returned, so its spinner never stopped
-    /// and the cover never came down, for any selection that merely included
-    /// Medication Doses. So the request waits for the flow's cover to go and the
-    /// bulk sheet to settle, and it does that off the critical path.
-    func scheduleMedicationAccessRequest() {
-        guard medicationAccessNeeded, !requestingMedicationAccess else { return }
-        requestingMedicationAccess = true
-        Task { [weak self] in await self?.requestMedicationAccess() }
-    }
-
-    private func requestMedicationAccess() async {
-        defer { requestingMedicationAccess = false }
-        // Never present over the first-run cover: this can be scheduled from the
-        // flow's own Health-access step, minutes before the user reaches the end.
-        // Giving up is safe — the final Apply schedules it again.
-        var waited = 0
-        while showsOnboarding {
-            guard waited < 480 else { return }  // 2 minutes
-            try? await Task.sleep(for: .milliseconds(250))
-            waited += 1
-        }
-        // Let the bulk sheet's remote view controller finish dismissing.
-        try? await Task.sleep(for: .milliseconds(600))
-        guard #available(iOS 26.0, *), medicationAccessNeeded else { return }
-        // If iOS swallows the presentation anyway the call below never returns, so
-        // the user hears it from here rather than waiting on a picker that never
-        // appears. (The stuck request costs nothing: it blocks no UI, and the
-        // one-shot flag stays clear so the next Apply retries.)
-        let watchdog = Task { [weak self] in
-            try? await Task.sleep(for: .seconds(20))
-            guard let self, !Task.isCancelled, self.requestingMedicationAccess else { return }
-            await self.engine.eventLog.log(
-                .warn,
-                "iOS did not show the medication picker; medication doses stay unauthorized")
-            if self.authorizationHint == nil {
-                self.authorizationHint = """
-                iOS didn't show the medication picker, so medication doses stay \
-                unauthorized. Try Save & Apply again, or turn Medication Doses off \
-                under Sync → Raw Samples.
-                """
-            }
-        }
-        do {
-            try await healthAccess.requestMedicationAuthorization()
-            defaults.set(true, forKey: Self.medicationAuthRequestedKey)
-        } catch {
-            lastErrorMessage = error.localizedDescription
-        }
-        watchdog.cancel()
     }
 
     /// Clears both the engine's persisted ring buffer and the on-screen list —
@@ -1673,7 +1637,7 @@ final class AppModel {
         await engine.eventLog.log(.info, "Stored type analyses deleted")
     }
 
-    // MARK: - Derived totals for the Explore and Sync tabs
+    // MARK: - Derived totals for the Explore and Connections tabs
 
     var totalSamples: Int { statuses.reduce(0) { $0 + $1.state.totalSamplesExported } }
     var totalBytes: Int { statuses.reduce(0) { $0 + $1.state.totalBytesUploaded } }

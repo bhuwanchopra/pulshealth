@@ -1,12 +1,12 @@
 # Watch Workout Pro Privacy Policy
 
-**Updated October 14, 2026**
+**Updated December 4, 2026**
 
 This policy describes Watch Workout Pro, its workout-sharing service, and its optional AI connector, operated by Sean Wade. Watch Workout Pro is a separate product, **Powered by Puls**. The relationship does not give it access to a PulsHealth account or health database, or share your permissions between the products.
 
 ## Workouts on your device
 
-Your personal workout library, preferences, dated schedule, and workout-creation, AI-creation, and scheduling allowance counts are stored locally on your iPhone. Manual creation does not require an account. When you authorize scheduling, selected workout prescriptions and dates are passed to Apple through WorkoutKit for use in Apple Workout on your paired Watch. Watch Workout Pro does not record your exercise sessions.
+Your personal workout library, preferences, dated schedule, and usage counts are stored locally on your iPhone. Manual creation does not require an account. When you authorize scheduling, selected workout prescriptions and dates are passed to Apple through WorkoutKit for use in Apple Workout on your paired Watch. Watch Workout Pro does not record your exercise sessions.
 
 ## Apple Intelligence and source files
 
@@ -20,7 +20,7 @@ Invited members can view or edit collection workouts according to the permission
 
 ## Optional AI connector
 
-The ChatGPT and Claude connector currently requires private enrollment and setup. It is not a publicly available benefit promised by the Pro subscription.
+The ChatGPT and Claude connector currently requires private enrollment and setup.
 
 If you connect an assistant, the connector server stores a connector account identifier, workouts submitted through the connector, scheduled dates, queued commands, and delivery receipts. Connection secrets are stored in the iPhone Keychain; server credentials are stored as digests. The server operator can access stored workout data. Your selected AI provider processes the requests you give it under its own privacy policy. Local-only workouts are not automatically uploaded to the connector.
 
@@ -32,11 +32,9 @@ When you create a workout link, the workout's name, activity, steps, goals, and 
 
 Shared snapshots are separate from connector accounts and are not deleted by disconnecting an assistant or deleting the local workout. Contact support to request removal of a shared link. Avoid including personal information in notes you share. Workouts exported through the iPhone share sheet go to the people or services you choose; those recipients may keep their own copies.
 
-## Purchases
-
-Apple processes Pro subscription payments. We do not receive your card or bank account details. The app checks StoreKit purchase information, such as product identifier, transaction status, and subscription expiration, to enable Pro features. Manage or cancel subscriptions in your Apple account.
-
 ## App and website infrastructure
+
+Apple may send signed App Store notifications containing event identifiers and transaction status. Our server uses these for operational alerts.
 
 The app includes no advertising or third-party analytics SDK. We do not sell workout data or use it for advertising.
 

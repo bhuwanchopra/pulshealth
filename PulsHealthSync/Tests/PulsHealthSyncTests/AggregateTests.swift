@@ -626,7 +626,6 @@ import Testing
 
     @Test func readableHistorySkipsUnknownTypesAndKeepsTheHeartbeatAuthorizationPair() {
         let identifiers = [unknown, HealthTypeCatalog.heartbeatSeriesIdentifier,
-                           HealthTypeCatalog.medicationDoseIdentifier,
                            HealthTypeCatalog.activitySummaryIdentifier]
         let types = ReadableHistory.objectTypes(for: identifiers)
         #expect(Set(types.values) == [HealthTypeCatalog.heartbeatSeriesIdentifier,

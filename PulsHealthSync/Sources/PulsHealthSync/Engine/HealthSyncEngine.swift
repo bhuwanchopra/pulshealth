@@ -389,17 +389,6 @@ public actor HealthSyncEngine {
         return .answered
     }
 
-    /// Medications use HealthKit's per-object authorization: the user picks which
-    /// medications the app may read. Call when the medication dose type is enabled.
-    @available(iOS 26.0, *)
-    public func requestMedicationAuthorization() async throws {
-        for type in HealthTypeCatalog.perObjectReadAuthorizationObjectTypes
-        where type.requiresPerObjectAuthorization() {
-            try await healthStore.requestPerObjectReadAuthorization(for: type, predicate: nil)
-        }
-        await eventLog.log(.info, "Per-object medication authorization requested")
-    }
-
     /// Request read authorization for the given catalog types only (plus workout
     /// routes when workouts are included). Used to prompt for just-enabled types
     /// without dragging the whole catalog into the sheet. `.declined` is the
@@ -422,9 +411,6 @@ public actor HealthSyncEngine {
     /// should offer to (re-)request access.
     public func authorizationNeeded() async -> Bool {
         guard HKHealthStore.isHealthDataAvailable() else { return false }
-        // Per-object-authorization types (medications) are disallowed in bulk
-        // authorization APIs — passing one raises an ObjC exception, not a Swift
-        // error. Same filter as requestAuthorization().
         let config = await store.configuration
         let types = readAuthorizationTypes(
             for: HealthTypeCatalog.all.map(\.identifier),
@@ -1167,6 +1153,7 @@ public actor HealthSyncEngine {
                 hkSamples.compactMap { ($0 as? HKWorkout).map { ($0.uuid, $0) } },
                 uniquingKeysWith: { a, _ in a }
             )
+            var streamAccess = WorkoutStreamAccess()
             var enrichment = WorkoutEnrichment()
             for i in samples.indices {
                 guard let workout = byUUID[samples[i].uuid] else { continue }
@@ -1181,7 +1168,7 @@ public actor HealthSyncEngine {
                     // Deferred in the raw sweep (the stream phase owns the fetch); the
                     // enhanced fields baked into the row by the mapper still ship now.
                     if !deferEnrichment {
-                        enrichment.series += try await enricher.seriesPayloads(for: workout)
+                        enrichment.series += try await enricher.seriesPayloads(for: workout, access: &streamAccess)
                     }
                 } else if var detail = samples[i].workout {
                     // Enhanced capture off: drop the enhanced fields the mapper
@@ -1209,40 +1196,12 @@ public actor HealthSyncEngine {
                     }
                 }
             }
+            await logSkippedWorkoutMetrics(streamAccess)
             // The user's identity/characteristics come from settings (the User
             // page), not HealthKit, so the profile line matches what the user
             // configured. Sent only with enhanced workout data.
             if includeEnhanced, !userProfile.isEmpty { enrichment.profile = userProfile }
             return enrichment
-        case .medicationDose:
-            if #available(iOS 26.0, *), !samples.isEmpty {
-                // Query all authorized medications, including archived ones. Match
-                // Apple's opaque identifiers by equality, never by description.
-                // Failure leaves this page unacknowledged so it can be retried.
-                let medications = try await HKUserAnnotatedMedicationQueryDescriptor()
-                    .result(for: healthStore)
-                let names = MedicationNameLookup(medications.map {
-                    ($0.medication.identifier, $0.medication.displayText)
-                })
-                let identifiers = Dictionary(
-                    hkSamples.compactMap { sample -> (UUID, HKHealthConceptIdentifier)? in
-                        guard let dose = sample as? HKMedicationDoseEvent else { return nil }
-                        return (dose.uuid, dose.medicationConceptIdentifier)
-                    }, uniquingKeysWith: { first, _ in first }
-                )
-                // Aliases survive process restarts and receiver changes, but are
-                // scoped to this app installation. Persist them before upload.
-                let concepts = samples.compactMap { identifiers[$0.uuid] }
-                let aliases = try await MedicationIdentityStore.shared.identifiers(for: concepts)
-                var aliasIndex = 0
-                for index in samples.indices {
-                    guard let identifier = identifiers[samples[index].uuid] else { continue }
-                    samples[index].medicationDose?.medication = names.name(for: identifier)
-                    samples[index].medicationDose?.medicationID = aliases[aliasIndex]
-                    aliasIndex += 1
-                }
-            }
-            return WorkoutEnrichment()
         case .quantity, .category, .stateOfMind, .activitySummary:
             return WorkoutEnrichment()
         }
@@ -1529,7 +1488,6 @@ public actor HealthSyncEngine {
         let config = await store.configuration
         var typeToIdentifier: [HKSampleType: String] = [:]
         for id in config.observedTypeIdentifiers {
-            guard !HealthTypeCatalog.usesPerObjectAuthorization(id) else { continue }
             if let sampleType = HealthTypeCatalog.descriptor(for: id)?.sampleType {
                 typeToIdentifier[sampleType] = id
             }

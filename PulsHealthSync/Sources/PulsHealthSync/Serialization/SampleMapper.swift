@@ -60,20 +60,6 @@ enum SampleMapper {
                 labels: som.labels.map(\.pulsName),
                 associations: som.associations.map(\.pulsName)
             )
-        case .medicationDose:
-            guard #available(iOS 26.0, *), let dose = sample as? HKMedicationDoseEvent else { return nil }
-            dto.medicationDose = MedicationDoseDetail(
-                // Resolved through the authorized medication query during enrichment.
-                // NSObject.description contains a process address, not an identity.
-                medication: nil,
-                status: dose.logStatus.pulsName,
-                scheduledAt: dose.scheduledDate,
-                scheduledAtContext: dose.scheduledDate.map {
-                    temporalContext(for: $0, metadata: sample.metadata)
-                },
-                doseQuantity: dose.doseQuantity ?? dose.scheduledDoseQuantity,
-                doseUnit: dose.unit.unitString
-            )
         case .activitySummary:
             // Activity summaries are not HKSamples; they're exported via
             // HKActivitySummaryQuery in ActivitySummarySync, never mapped here.
@@ -421,21 +407,6 @@ extension HKStateOfMind.Association {
         case .work: return "work"
         case .weather: return "weather"
         @unknown default: return "association_\(rawValue)"
-        }
-    }
-}
-
-@available(iOS 26.0, *)
-extension HKMedicationDoseEvent.LogStatus {
-    var pulsName: String {
-        switch self {
-        case .notInteracted: return "notInteracted"
-        case .notificationNotSent: return "notificationNotSent"
-        case .snoozed: return "snoozed"
-        case .taken: return "taken"
-        case .skipped: return "skipped"
-        case .notLogged: return "notLogged"
-        @unknown default: return "status_\(rawValue)"
         }
     }
 }

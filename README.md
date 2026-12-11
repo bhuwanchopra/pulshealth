@@ -22,6 +22,9 @@ rides. Explore recorded examples, then use your own files with the
 
 ## Get started
 
+[Choose a workflow](docs/choose-a-workflow.md) to compare file exports, database sync
+and AI access, including setup, data destinations and limitations.
+
 - **Export files:** install the app, grant Health access, and choose the types,
   dates, and format in Export. [Export guide](docs/export.md#on-device-export-no-server).
 - **Sync to your database:** run the Docker stack and pair your phone. It
@@ -55,6 +58,9 @@ Explore activity, sleep, heart rate, and workouts in your browser.
 
 | Use case | Guide |
 |---|---|
+| Add Apple Health to an existing Grafana dashboard | [Import steps, sleep and workout panels](https://pulshealth.com/blog/apple-health-grafana-dashboard/) |
+| Add Apple Watch data to an existing Next.js app | [Copy the steps and sleep page](examples/nextjs-health/README.md) |
+| Replace export.xml in a Python chart | [Use a synced API export](https://pulshealth.com/blog/analyze-apple-health-with-python/#replace-exportxml-and-keep-your-python-chart) |
 | Query your database | [Schema and query patterns](docs/database-guide.md) |
 | Build an app or integration | [Product API](docs/api.md) |
 | Connect an AI assistant | [Read-only MCP tools](docs/ai.md) |

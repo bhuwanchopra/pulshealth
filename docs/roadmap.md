@@ -28,15 +28,6 @@ claiming approval, public availability or choosing another build number.
   2026-10-22 is fixed in build 29 and retained in replacement build 30. Monitor the affected
   Same as Sync toggle and released-build reports for recurrence.
   See [crash diagnostics](appstore/crash-diagnostics.md#aggregate-options-crash-found-on-2026-10-22).
-- Medication export names and installation-local UUID aliases address
-  [#291](https://github.com/PulsHealth/pulshealth/issues/291), included from
-  build 29 onward. The maintainer reports completed testing; reporter acceptance and
-  post-release verification remain separate. Existing server rows need
-  a fresh phone export and the explicit, reviewed
-  [historical repair plan](../tools/repair-medications/README.md); resetting
-  anchors alone does not overwrite raw samples. No historical repair has run.
-  Cross-device identity and clinical strength/conversion metadata remain outside
-  the alias guarantee.
 - After Apple approval, verify public availability and update the shipped-version
   record. Keep the review account available while a submission still needs it.
   Source, archive, test and device evidence are in

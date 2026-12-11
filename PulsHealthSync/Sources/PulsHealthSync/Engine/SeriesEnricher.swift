@@ -2,6 +2,28 @@ import Foundation
 import HealthKit
 import CoreLocation
 
+/// Permission for a quantity type applies across workouts. Remember undetermined
+/// types for this pass only so later syncs and exports can try them again.
+struct WorkoutStreamAccess {
+    private(set) var undeterminedTypes: Set<String> = []
+
+    mutating func points(
+        for identifier: String, read: () async throws -> [SeriesPoint]
+    ) async throws -> [SeriesPoint] {
+        try Task.checkCancellation()
+        guard !undeterminedTypes.contains(identifier) else { return [] }
+        do {
+            return try await read()
+        } catch let error as HKError where error.code == .errorAuthorizationNotDetermined {
+            undeterminedTypes.insert(identifier)
+            return []
+        } catch {
+            if SeriesEnricher.isPhaseAbortingError(error) { throw error }
+            return []
+        }
+    }
+}
+
 /// Fetches the secondary data attached to series-style samples: heartbeat offsets,
 /// ECG voltage traces, workout GPS routes, and workout effort scores. These all
 /// require follow-up queries that `SampleMapper` (synchronous) can't run.
@@ -89,12 +111,8 @@ struct SeriesEnricher: Sendable {
         .walkingSpeed, .respiratoryRate, .oxygenSaturation,
     ].map(\.rawValue).reduce(into: Set<String>()) { $0.insert($1) }
 
-    /// Errors that mean HealthKit could not be read at all — a locked device
-    /// (`errorDatabaseInaccessible`), access never requested
-    /// (`errorAuthorizationNotDetermined`), or task cancellation. Enrichment is
-    /// otherwise best-effort per workout, but these must abort the phase: treating
-    /// them as "no data" would advance the enrichment watermark past workouts that
-    /// were never actually read.
+    /// Stop on store-wide failures. Route reads also stop for undetermined
+    /// route access. Workout quantity reads handle that error per metric first.
     static func isPhaseAbortingError(_ error: Error) -> Bool {
         if error is CancellationError { return true }
         guard let hk = error as? HKError else { return false }
@@ -108,7 +126,7 @@ struct SeriesEnricher: Sendable {
     /// skipped, but errors that mean the store is unreadable (see
     /// `isPhaseAbortingError`) are rethrown. Long streams are split into
     /// `maxPointsPerPayload`-sized payloads.
-    func seriesPayloads(for workout: HKWorkout) async throws -> [WorkoutSeriesPayload] {
+    func seriesPayloads(for workout: HKWorkout, access: inout WorkoutStreamAccess) async throws -> [WorkoutSeriesPayload] {
         let withinWorkout = HKQuery.predicateForObjects(from: workout)
         var out: [WorkoutSeriesPayload] = []
         for type in workout.allStatistics.keys {
@@ -117,8 +135,8 @@ struct SeriesEnricher: Sendable {
                   let unit = descriptor.unit else { continue }
             let predicate = HKSamplePredicate.quantitySample(type: type, predicate: withinWorkout)
             let queryDescriptor = HKQuantitySeriesSampleQueryDescriptor(predicate: predicate, options: [])
-            var points: [SeriesPoint] = []
-            do {
+            var points = try await access.points(for: type.identifier) {
+                var points: [SeriesPoint] = []
                 for try await result in queryDescriptor.results(for: healthStore)
                 where result.quantity.is(compatibleWith: unit) {
                     points.append(SeriesPoint(
@@ -127,9 +145,7 @@ struct SeriesEnricher: Sendable {
                         value: result.quantity.doubleValue(for: unit)
                     ))
                 }
-            } catch {
-                if Self.isPhaseAbortingError(error) { throw error }
-                continue
+                return points
             }
             guard !points.isEmpty else { continue }
             points.sort { $0.t < $1.t }

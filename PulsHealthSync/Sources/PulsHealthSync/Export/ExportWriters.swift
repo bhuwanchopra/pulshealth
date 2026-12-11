@@ -235,9 +235,6 @@ final class CSVExportWriter: ExportWriter {
             case .stateOfMind:
                 guard let detail = sample.stateOfMind else { continue }
                 rows[.stateOfMind, default: []].append(stateOfMindRow(sample, detail) + (try details(sample)))
-            case .medicationDose:
-                guard let detail = sample.medicationDose else { continue }
-                rows[.medicationDoses, default: []].append(Self.medicationDoseRow(sample, detail) + (try details(sample)))
             case .ecg, .heartbeatSeries, .activitySummary:
                 // No tabular shape. Not dropped silently: the transport counts
                 // these per dataset and `ExportResult.notRepresented` reports
@@ -369,7 +366,7 @@ final class CSVExportWriter: ExportWriter {
     }
 
     private lazy var columnLists: [ExportDataset: [String]] = {
-        let hasDetails: Set<ExportDataset> = [.samples, .workouts, .stateOfMind, .medicationDoses]
+        let hasDetails: Set<ExportDataset> = [.samples, .workouts, .stateOfMind]
         return Dictionary(uniqueKeysWithValues: ExportDataset.allCases.map {
             ($0, ($0.csvColumns ?? []) + (hasDetails.contains($0) ? detailColumns : []))
         })
@@ -447,7 +444,6 @@ final class CSVExportWriter: ExportWriter {
                 case .workouts, .workoutRoutes: type = HealthTypeCatalog.workoutIdentifier
                 case .activity: type = HealthTypeCatalog.activitySummaryIdentifier
                 case .stateOfMind: type = HealthTypeCatalog.stateOfMindIdentifier
-                case .medicationDoses: type = HealthTypeCatalog.medicationDoseIdentifier
                 default: type = dataset.rawValue
                 }
             }
@@ -494,17 +490,6 @@ final class CSVExportWriter: ExportWriter {
             CSVField.epochMilliseconds(sample.start),
             detail.kind, CSVField.number(detail.valence), detail.valenceClassification,
             detail.labels.joined(separator: ","), detail.associations.joined(separator: ","),
-        ]
-    }
-
-    private static func medicationDoseRow(_ sample: SyncSample, _ detail: MedicationDoseDetail) -> [String] {
-        [
-            sample.uuid.uuidString.lowercased(),
-            CSVField.epochMilliseconds(sample.start), CSVField.epochMilliseconds(sample.end),
-            detail.medication ?? "", detail.medicationID ?? "", detail.status,
-            CSVField.epochMilliseconds(detail.scheduledAt),
-            CSVField.number(detail.doseQuantity), detail.doseUnit ?? "",
-            sample.sourceName ?? "",
         ]
     }
 

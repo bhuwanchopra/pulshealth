@@ -1,13 +1,13 @@
 # PulsHealth privacy policy
 
-**Last updated: 2026-10-22**
+**Last updated: 2026-11-14**
 
 PulsHealth is an iOS app that copies the health data on your iPhone to a
 database — one **you** run, or, if you create a PulsHealth account, the
 developer's own (the PulsHealth database) — or, if you have
 no database, writes it to files you then save or send yourself. This policy
 describes how the app and hosted service handle your data: it reads Apple Health, it uploads to the one database you set
-up, it exports a file when you ask for one, and it can send a one-time export to a request destination you approve.
+up, it exports a file when you ask for one, and it can send a one-time export or collect data over time for a request you explicitly approve.
 
 Settings → User also offers optional account sign-in independently of database
 sync. It reads your account identity, name, date of birth and biological sex
@@ -16,8 +16,7 @@ Name, date of birth and biological sex remain optional. Changing your sign-in
 email requires your current password; the app sends it over HTTPS for that
 check and does not persist it. Signing in does not enable Health uploads or
 change your sync destination. The account session credential stays in a
-separate device-only Keychain item; the profile is held in memory while the
-User or managed-server setup page is open. If the same account is also your active sync destination,
+separate device-only Keychain item; the profile is held in memory while the app is running. If the same account is also your active sync destination,
 saved edits update that destination's local profile. Signing out removes the
 account credential from this iPhone and requests server-session revocation;
 it does not disconnect an independently configured sync destination. The web
@@ -117,7 +116,7 @@ available from the plan row in Settings.
 The app may ask Apple's StoreKit framework to show its standard review prompt
 at a pause after a completed task. Apple decides whether to show it and
 handles any rating or review you choose to submit under Apple's terms.
-Settings → About → Write a Review opens the App Store review page. Neither
+Settings → Support PulsHealth → Write a Review opens the App Store review page. Neither
 path sends health data to Apple. StoreKit does not tell the app whether you
 submitted a rating or review; any review you publish is visible on the App
 Store. The timing counters described below remain in the app's own preferences.
@@ -136,10 +135,15 @@ range you set. Depending on your selection this can include quantities (steps,
 heart rate, energy, weight, blood oxygen, …), categories (sleep, mindfulness,
 symptoms, …), workouts together with their GPS routes and per-second sensor
 series, and daily activity-ring summaries. Some of the types you may enable are
-particularly sensitive — ECG, State of Mind, medication dose events, and
+particularly sensitive — ECG, State of Mind, and
 workout GPS routes among them. None of these is read unless you turn it on and
 iOS grants permission for it. The full catalogue is visible in the app's Data
 Types screen and in [`docs/protocol/catalog.json`](protocol/catalog.json).
+
+With Workouts and Enhanced Data enabled, PulsHealth requests read access to the
+supported workout metrics, including heart rate, speed and power, to read samples
+attached to workouts. You can choose which metrics to allow. Syncing or exporting
+those metrics as standalone samples requires selecting them separately.
 
 If you fill them in, the app also sends the identity fields you typed into it —
 name, email address, date of birth, biological sex — to the database you choose, including PulsHealth hosting, so
@@ -159,8 +163,7 @@ To the database you configure — the PulsHealth backend you run, a receiver
 you built from the protocol, or the PulsHealth database if you chose it and
 signed in — over HTTPS, authenticated with a bearer token. One-time requests can send a ZIP to a separate HTTPS destination you explicitly approve; ordinary exports go through the share sheet. See [Data Requests](#data-requests).
 
-**Signing in to the PulsHealth database.** Sync → Database → PulsHealth
-Database → Sign In to PulsHealth opens the phone connection page at
+**Signing in to the PulsHealth database.** Connections → + → PulsHealth database → Sign in & continue opens the phone connection page at
 `app.pulshealth.com` in iOS's sign-in sheet, after iOS asks whether the app
 may use that site to sign in. The sheet is a browser run by iOS: what you
 type into it goes to the developer's viewer, not through the app, and it
@@ -178,7 +181,7 @@ address. Before you tap Save & Apply it does one thing with it: a connection
 test, which asks that database what it supports, using the token, and
 uploads no health data. Closing the sheet changes nothing. Create Account
 opens the developer's sign-up form in the same sheet; What the Developer
-Holds, Manage Account, Connect an AI Assistant and Delete PulsHealth
+Holds, Manage Account and Delete PulsHealth
 Account open the developer's pages in Safari, outside the app. A pairing code from the account page
 opened on the iPhone in Safari (where the invite email leads) instead
 reaches the app as an ordinary pairing link, which the app asks you to
@@ -196,7 +199,7 @@ Transport Security (`NSAllowsLocalNetworking`).
 
 ## What stays on the device
 
-Sync → Database lists saved databases and identifies the active one. Switching
+Connections lists saved databases and identifies the active one. Switching
 resumes that database’s own progress. Unpairing removes its saved connection,
 credential and sync progress from this phone; it does not delete already
 uploaded server data or revoke credentials on the server.
@@ -215,7 +218,7 @@ uploaded server data or revoke credentials on the server.
   data: unreadable until the first unlock after a restart, and excluded from
   device and iCloud backups, so a parked token is never carried off the phone.
 - **Sync state** — one file, `sync-state.json`, in the app's private container,
-  holding your saved database configurations and their separate sync progress.
+  holding your saved database configurations, optional connection names and their separate sync progress. Connection names stay on this iPhone and are never uploaded.
   Only the selected active database receives automatic uploads. Each saved
   configuration includes its database URL, chosen types, start date, the
   identity fields if you filled them in, and — if you signed in to the
@@ -231,16 +234,8 @@ uploaded server data or revoke credentials on the server.
   the app. The one time health samples rest in the app's storage is an export you
   asked for, briefly, as described under [Exports](#exports); the analysis
   summaries below are derived numbers, not samples.
-- **Medication aliases** — `medication-identities.json` in the app's private
-  container stores Apple's securely archived, opaque medication concept identifiers
-  and randomly generated UUID aliases. This contains concept identity, not dose
-  events, medication names, quantities or timestamps. It uses iOS file protection
-  and is excluded from backups. Sync and requested exports share these aliases
-  across launches and saved databases, separately from sync progress. Only the
-  alias, never the Apple archive, accompanies a dose sent to your chosen destination.
-  Unpairing or resetting sync does not clear this mapping. Deleting the app or
-  losing this file creates new aliases; they do not identify a medication across
-  devices or reinstalls.
+- **Earlier versions** may have left a protected, backup-excluded file of medication
+  identifiers and local aliases in the app container. The current app does not read it.
 - **Analysis summaries** — when you analyze a data type on the Explore tab,
   the app reads the past year of that type from Apple Health and keeps a
   *summary* of it, one
@@ -312,6 +307,51 @@ background.
   files are not placed on the clipboard. Once a file has left the app it is an
   ordinary, unencrypted file: it is only as private as the place you put it,
   the app can no longer delete it, and the developer receives it only if you choose to send it to the developer.
+
+## Data requests and ongoing sharing
+
+Data requests are a separate, opt-in account feature. An organizer can
+create a request for a person, group or study, with a purpose, contact, consent
+text, specific quantity/category types, raw records or daily summaries, a
+history window, duration and retention period. Opening an invitation does not
+read or upload Health data. After you explicitly approve, the app sends only
+the selected scope to the PulsHealth account server for that organizer.
+
+Each enrollment has a separate upload credential in the device-bound Keychain
+and protected, backup-excluded local consent, anchors and diagnostic state.
+Uploads exclude account profiles, source/device names and arbitrary metadata.
+They include health values, timestamps and record keys scoped to that enrollment;
+these are sensitive health data, not a promise of anonymity. The server operator
+can read contributions. The organizer sees a participant code and can download
+contributions, without access to your personal database or account email.
+
+You may participate in multiple requests. Pause or stop disables this iPhone’s
+upload path immediately; an offline server update is retried when Connections is
+opened online. Resume starts from now and does not fill the paused interval.
+Signing out stops sharing on this iPhone. Existing uploaded records remain
+subject to the request’s retention policy, and downloaded copies cannot be
+recalled. Contact the organizer about their copies. Account deletion removes
+your server contributions and any requests you own. Records beyond retention
+are excluded from exports and removed by hourly cleanup; operator backups have
+their separate retention. Background updates depend on iOS and Health access.
+
+The app also keeps group creation drafts and locally removed connection IDs in
+protected, backup-excluded files on this iPhone. Drafts contain the organizer's
+entered request details and metric choices, not contributions or credentials.
+They are cleared after successful creation. Native organizer downloads are
+paged, held in memory for the file picker, and saved only where you choose.
+
+You can request deletion for an individual collection contribution, with or
+without withdrawing from future sharing. The organizer can stop further uploads
+and delete server records and receipts before confirming. Deletion status and
+request/completion timestamps remain until account deletion. Downloaded copies
+and operator backups require separate handling. Removing a connection from this
+iPhone hides its local entry; it does not erase recipient data.
+
+Invitation links contain an access secret and should be shared only with intended
+participants. Public directory listing is optional and reviewed, shows request
+information only, and is not verification of identity or research approval.
+[Data requests](collection-requests.md) describes the flows and safeguards.
 
 ## Data Requests
 
@@ -413,7 +453,7 @@ provider's responsibility are yours:
 Sean Wade operates the PulsHealth hosted service as an individual, with its
 primary database and managed backups in the United States and the web viewer
 at `app.pulshealth.com` — the **PulsHealth database** the app offers under
-Sync → Database. You create an account there (the app's Create Account
+Connections → + → PulsHealth database. You create an account there (the app's Create Account
 opens the form), or the developer invites you. What happens to your data:
 
 - **Signing up.** The sign-up form stores your name, email address, an
@@ -424,7 +464,7 @@ opens the form), or the developer invites you. What happens to your data:
   password from the emailed link. You can ask for your sign-up to be
   removed at any time by writing to support@pulshealth.com.
 - **The app still works exactly as described above.** Once your account is
-  set up, you sign in from Sync → Database (or open the account page's pairing code on
+  set up, you sign in from Connections → + → PulsHealth database (or open the account page's pairing code on
   the iPhone), and the app uploads only to the database address that code
   gives it — in this case the developer's. A one-time Data Request can separately
   send an export to a destination you review and approve.
@@ -549,7 +589,7 @@ opens the form), or the developer invites you. What happens to your data:
   OpenTopoMap). Those requests carry no health data, but they do reveal to
   that provider which area the map shows, and the viewer's address.
 - **Leaving.** **Delete my account and data** on the account page (the app's
-  Delete PulsHealth Account, under Settings → Privacy & Data, opens it)
+  Delete PulsHealth Account, under Settings → User, opens it)
   disables your account, signs out browsers, disconnects iPhone uploads and
   revokes connected assistants. The service immediately attempts to remove
   your account, profile and stored health records, including derived database
@@ -560,7 +600,7 @@ opens the form), or the developer invites you. What happens to your data:
   interruption can take longer. The operator checks delayed requests and aims
   to resolve them within 24 hours; contact support@pulshealth.com if your receipt
   is still pending then. The request alone is not a completion confirmation.
-  Tap Disconnect under Sync → Database (or delete
+  Tap Disconnect under Connections → Database (or delete
   the app) to stop it trying to sync.
   This flow is available to approved signups and invited personal accounts
   designated by the operator. Administrator, shared demo and protected
@@ -595,25 +635,44 @@ opens the form), or the developer invites you. What happens to your data:
   Do not send health data or credentials in URLs; infrastructure providers may
   also retain their own operational records under their policies.
 
+## Changes to this policy
+
+This document is versioned in the project's public repository. Changes arrive
+as commits, so the full history is visible at
+<https://github.com/PulsHealth/pulshealth/commits/main/docs/privacy-policy.md>.
+
+## Contact
+
+- **Privacy, access, deletion and support:** contact Sean Wade, the individual
+  operator, at support@pulshealth.com. Do not post health records, credentials
+  or private account details in public GitHub issues.
+- **General software questions:** <https://github.com/PulsHealth/pulshealth/issues>.
+- **Security problems:** please use GitHub's private vulnerability reporting at
+  <https://github.com/PulsHealth/pulshealth/security/advisories/new>, as
+  described in [`SECURITY.md`](../SECURITY.md). Do not file a public issue for a
+  security problem.
+
 ## The website
 
-Everything above is about the app and, in the section just before this one,
-the developer's own viewer. This section is about pulshealth.com,
+The preceding sections cover the app and the developer's own viewer. This section is about pulshealth.com,
 which is a separate thing.
 
-We use self-hosted, anonymous daily totals to improve this website: page groups,
-broad traffic-source categories, fixed actions (such as App Store button clicks
-and successful form responses), button locations and performance ratings. We do
-not store individual event records, visitor or session identifiers, IP-derived
-identities, raw URLs, form contents or health data in these counters, or join
-visits into a journey. Daily totals are kept for about 13 months; expired totals are removed during routine checks. Network
-providers still process connection addresses to deliver and secure requests.
+We use self-hosted Umami to understand page traffic, anonymous visitor and
+session estimates, referring websites, browser/device characteristics, fixed
+actions (such as App Store clicks and form results), button locations and
+browser performance. Technical browser information and connection addresses
+are processed to derive anonymous identifiers that rotate daily. Raw IP
+addresses are not stored in the analytics database. Network providers can
+process connection addresses to deliver and secure requests.
 
-You can exclude this browser using the control above. It saves only an on/off
-preference until you change it or clear site data. Do Not Track and Global
-Privacy Control are also respected. No analytics or referral cookies are set;
-old campaign cookies are removed. Historical website analytics collected before
-this change used daily rotating identifiers and remain separate from these totals.
+No analytics cookies, advertising identifiers, cross-site IDs, session recordings
+or heatmaps are used. URL query strings and fragments, referrer paths, page
+titles, identities, form contents and health data are excluded. You can exclude
+this browser using the control below; it saves only an on/off preference until
+you change it or clear site data. Do Not Track and Global Privacy Control are
+respected. Old referral campaign cookies are removed. Previously collected
+anonymous daily counters remain separate from Umami visitor/session reports;
+periods when visitor tracking was disabled cannot be reconstructed.
 
 Referral links count aggregate clicks before opening the normal homepage, without
 remembering the campaign on your device. Separate, direct App Store campaign
@@ -642,20 +701,3 @@ endpoint the maintainer runs on Amazon Web Services, tagged with which form it
 came from. Form contents are sent only when you press the button and are
 never included in analytics. The updates list is used for the occasional
 project announcement and nothing else.
-
-## Changes to this policy
-
-This document is versioned in the project's public repository. Changes arrive
-as commits, so the full history is visible at
-<https://github.com/PulsHealth/pulshealth/commits/main/docs/privacy-policy.md>.
-
-## Contact
-
-- **Privacy, access, deletion and support:** contact Sean Wade, the individual
-  operator, at support@pulshealth.com. Do not post health records, credentials
-  or private account details in public GitHub issues.
-- **General software questions:** <https://github.com/PulsHealth/pulshealth/issues>.
-- **Security problems:** please use GitHub's private vulnerability reporting at
-  <https://github.com/PulsHealth/pulshealth/security/advisories/new>, as
-  described in [`SECURITY.md`](../SECURITY.md). Do not file a public issue for a
-  security problem.

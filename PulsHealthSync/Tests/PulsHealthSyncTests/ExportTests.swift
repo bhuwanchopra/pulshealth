@@ -264,7 +264,7 @@ private enum Fixture {
         #expect(series[1] == "aaaaaaaa-0000-4000-8000-000000000001,HKQuantityTypeIdentifierRunningPower,W,1750000000000,250")
     }
 
-    @Test func activityAggregatesStateOfMindAndMedication() throws {
+    @Test func activityAggregatesAndStateOfMind() throws {
         let dir = try Fixture.tempDirectory()
         let writer = CSVExportWriter(
             directory: dir, baseName: "t", timeZone: try #require(TimeZone(identifier: "America/Denver")))
@@ -275,15 +275,8 @@ private enum Fixture {
             stateOfMind: StateOfMindDetail(
                 kind: "momentaryEmotion", valence: -0.25, valenceClassification: "slightlyUnpleasant",
                 labels: ["stressed", "worried"], associations: []))
-        let dose = SyncSample(
-            uuid: Fixture.workoutB, type: "HKMedicationDoseEvent", kind: .medicationDose,
-            start: Fixture.date(1_750_000_000_000), end: Fixture.date(1_750_000_000_000),
-            sourceName: "Health",
-            medicationDose: MedicationDoseDetail(
-                medication: "Ibuprofen, 200 mg", medicationID: "d1000000-0000-4000-8000-000000000001", status: "taken",
-                scheduledAt: nil, doseQuantity: 2, doseUnit: "tablet"))
         _ = try writer.write(Fixture.batch(
-            samples: [mood, dose],
+            samples: [mood],
             aggregates: [
                 AggregateSampleRow(
                     type: Fixture.heartRate, function: .average, intervalValue: 1, intervalUnit: .hour,
@@ -297,7 +290,7 @@ private enum Fixture {
                     standHours: 11, standGoalHours: nil, moveMode: 0),
             ]))
         let files = try writer.finish()
-        #expect(files.map(\.dataset) == [.activity, .stateOfMind, .aggregates, .medicationDoses])
+        #expect(files.map(\.dataset) == [.activity, .stateOfMind, .aggregates])
 
         #expect(try Fixture.lines(of: files[0].url)[1] == "2025-06-15,512.5,600,31,30,11,,0,,")
         #expect(try Fixture.lines(of: files[1].url)[1]
@@ -305,8 +298,6 @@ private enum Fixture {
         // An empty bucket is an empty value cell, not a zero.
         #expect(try Fixture.lines(of: files[2].url)[1]
             == "\(Fixture.heartRate),average,1,hour,watch,1750000000000,1750003600000,,count/min")
-        #expect(try Fixture.lines(of: files[3].url)[1]
-            == "bbbbbbbb-0000-4000-8000-000000000002,1750000000000,1750000000000,\"Ibuprofen, 200 mg\",d1000000-0000-4000-8000-000000000001,taken,,2,tablet,Health")
     }
 
     @Test func datasetsWithNoRowsGetNoFileAndAbortRemovesEverything() throws {

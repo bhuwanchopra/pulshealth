@@ -29,3 +29,15 @@ INSERT INTO metric_daily VALUES
 CREATE ROLE grafana LOGIN;
 GRANT USAGE ON SCHEMA public TO grafana;
 GRANT SELECT ON ALL TABLES IN SCHEMA public TO grafana;
+
+-- Single-day dashboard, including overlapping asleep stages and a wake interval.
+CREATE TABLE sample_types (type_id integer, identifier text);
+CREATE TABLE category_samples (start_ts timestamptz, end_ts timestamptz, value integer, type_id integer, user_id uuid);
+INSERT INTO sample_types VALUES (1,'HKCategoryTypeIdentifierSleepAnalysis');
+INSERT INTO category_samples
+SELECT start_ts::timestamptz, end_ts::timestamptz, stage, 1,
+       '00000000-0000-0000-0000-000000000000'::uuid
+FROM (VALUES ('2026-09-12 23:00Z','2026-09-13 06:30Z',1),
+             ('2026-09-13 01:00Z','2026-09-13 02:00Z',4),
+             ('2026-09-13 06:30Z','2026-09-13 07:00Z',2)) t(start_ts,end_ts,stage);
+GRANT SELECT ON sample_types, category_samples TO grafana;

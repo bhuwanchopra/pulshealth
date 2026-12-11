@@ -8,7 +8,7 @@
 export const CATALOG_PROTOCOL = 1;
 
 /** Sample kinds, as the app's `SampleKind` names them. */
-export type Kind = "activitySummary" | "category" | "ecg" | "heartbeatSeries" | "medicationDose" | "quantity" | "stateOfMind" | "workout";
+export type Kind = "activitySummary" | "category" | "ecg" | "heartbeatSeries" | "quantity" | "stateOfMind" | "workout";
 
 /** Apple-Health-style groups, in the app's display order. */
 export type Group = "activity" | "heart" | "body" | "respiratory" | "sleep" | "nutrition" | "vitals" | "workouts" | "other";
@@ -67,7 +67,6 @@ export const GENERATED_CATALOG: readonly GeneratedHealthType[] = [
   { identifier: "HKDataTypeIdentifierElectrocardiogram", kind: "ecg", unit: null, aggregationStyle: null, allowedAggregateFunctions: [], minimumIOS: "17.0", displayName: "ECG", group: "heart", estimatedSamplesPerDay: 1 },
   { identifier: "HKDataTypeIdentifierHeartbeatSeries", kind: "heartbeatSeries", unit: null, aggregationStyle: null, allowedAggregateFunctions: [], minimumIOS: "17.0", displayName: "Heartbeat Series (beat-to-beat)", group: "heart", estimatedSamplesPerDay: 6 },
   { identifier: "HKDataTypeIdentifierStateOfMind", kind: "stateOfMind", unit: null, aggregationStyle: null, allowedAggregateFunctions: [], minimumIOS: "18.0", displayName: "State of Mind", group: "other", estimatedSamplesPerDay: 2 },
-  { identifier: "HKMedicationDoseEventTypeIdentifierMedicationDoseEvent", kind: "medicationDose", unit: null, aggregationStyle: null, allowedAggregateFunctions: [], minimumIOS: "26.0", displayName: "Medication Doses", group: "other", estimatedSamplesPerDay: 3 },
   { identifier: "HKQuantityTypeIdentifierActiveEnergyBurned", kind: "quantity", unit: "kcal", aggregationStyle: "cumulative", allowedAggregateFunctions: ["sum","mostRecent","duration"], minimumIOS: "17.0", displayName: "Active Energy", group: "activity", estimatedSamplesPerDay: 700 },
   { identifier: "HKQuantityTypeIdentifierAppleExerciseTime", kind: "quantity", unit: "min", aggregationStyle: "cumulative", allowedAggregateFunctions: ["sum","mostRecent","duration"], minimumIOS: "17.0", displayName: "Exercise Minutes", group: "activity", estimatedSamplesPerDay: 60 },
   { identifier: "HKQuantityTypeIdentifierAppleMoveTime", kind: "quantity", unit: "min", aggregationStyle: "cumulative", allowedAggregateFunctions: ["sum","mostRecent","duration"], minimumIOS: "17.0", displayName: "Move Minutes", group: "activity", estimatedSamplesPerDay: 60 },

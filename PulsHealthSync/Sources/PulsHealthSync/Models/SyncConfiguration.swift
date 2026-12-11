@@ -112,7 +112,7 @@ public struct SyncConfiguration: Codable, Sendable, Equatable {
 
     public init(
         enabledTypes: Set<String> = [],
-        startDate: Date = Calendar.current.date(byAdding: .year, value: -1, to: Date()) ?? Date(),
+        startDate: Date = Calendar.current.date(byAdding: .day, value: -30, to: Date()) ?? Date(),
         serverURL: URL? = nil,
         authToken: String? = nil,
         maxConcurrentTypes: Int = 4,
@@ -174,8 +174,8 @@ public struct SyncConfiguration: Codable, Sendable, Equatable {
         Set(aggregates.lazy.filter(\.enabled).map(\.typeIdentifier))
     }
 
-    /// Union of raw-sync and aggregate types — what authorization requests and
-    /// observer/background-delivery registration must cover.
+    /// Union of raw-sync and aggregate types — what observer and background-delivery
+    /// registration must cover.
     public var observedTypeIdentifiers: Set<String> {
         enabledTypes.union(aggregateTypeIdentifiers)
     }
@@ -225,6 +225,7 @@ public struct SyncConfiguration: Codable, Sendable, Equatable {
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         enabledTypes = try c.decode(Set<String>.self, forKey: .enabledTypes)
+        enabledTypes.remove(HealthTypeCatalog.retiredMedicationDoseIdentifier)
         startDate = try c.decode(Date.self, forKey: .startDate)
         serverURL = try c.decodeIfPresent(URL.self, forKey: .serverURL)
         authToken = try c.decodeIfPresent(String.self, forKey: .authToken)

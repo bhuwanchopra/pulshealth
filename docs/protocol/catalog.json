@@ -217,17 +217,6 @@
       "estimatedSamplesPerDay": 2
     },
     {
-      "identifier": "HKMedicationDoseEventTypeIdentifierMedicationDoseEvent",
-      "kind": "medicationDose",
-      "unit": null,
-      "aggregationStyle": null,
-      "allowedAggregateFunctions": [],
-      "minimumIOS": "26.0",
-      "displayName": "Medication Doses",
-      "group": "other",
-      "estimatedSamplesPerDay": 3
-    },
-    {
       "identifier": "HKQuantityTypeIdentifierActiveEnergyBurned",
       "kind": "quantity",
       "unit": "kcal",

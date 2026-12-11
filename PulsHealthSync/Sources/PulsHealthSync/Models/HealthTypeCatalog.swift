@@ -106,9 +106,6 @@ public struct HealthTypeDescriptor: Identifiable, Sendable, Hashable {
         case .stateOfMind:
             guard #available(iOS 18.0, *) else { return nil }
             return HKObjectType.stateOfMindType()
-        case .medicationDose:
-            guard #available(iOS 26.0, *) else { return nil }
-            return HKObjectType.medicationDoseEventType()
         case .activitySummary:
             // HKActivitySummaryType is an HKObjectType, not an HKSampleType. It
             // can't ride the bulk-read sample-type path (or the observer); the
@@ -117,10 +114,6 @@ public struct HealthTypeDescriptor: Identifiable, Sendable, Hashable {
             return nil
         }
     }
-
-    /// True for types HealthKit only exposes via `requestPerObjectReadAuthorization`
-    /// (excluded from bulk authorization, observer, and background-delivery APIs).
-    var needsPerObjectAuthorization: Bool { kind == .medicationDose }
 
     /// The most samples of this kind one anchored page may hold, whatever the
     /// configured `batchSize`; nil for no cap of its own. A page is enriched
@@ -132,7 +125,7 @@ public struct HealthTypeDescriptor: Identifiable, Sendable, Hashable {
         switch kind {
         case .ecg: return 20
         case .heartbeatSeries: return 200
-        case .quantity, .category, .workout, .stateOfMind, .medicationDose, .activitySummary:
+        case .quantity, .category, .workout, .stateOfMind, .activitySummary:
             return nil
         }
     }
@@ -170,8 +163,9 @@ public enum HealthTypeCatalog {
     /// the server hardcodes the same strings in its stats query).
     public static let heartbeatSeriesIdentifier = "HKDataTypeIdentifierHeartbeatSeries"
     public static let electrocardiogramIdentifier = "HKDataTypeIdentifierElectrocardiogram"
+    /// Used only to migrate selections saved by older clients.
+    public static let retiredMedicationDoseIdentifier = "HKMedicationDoseEventTypeIdentifierMedicationDoseEvent"
     public static let stateOfMindIdentifier = "HKDataTypeIdentifierStateOfMind"
-    public static let medicationDoseIdentifier = "HKMedicationDoseEventTypeIdentifierMedicationDoseEvent"
     /// iOS 18 category type, spelled out because `HKCategoryTypeIdentifier.sleepApneaEvent`
     /// is `@available(iOS 18, *)` and `definitions` must build on every runtime.
     /// `CatalogTests.gatedIdentifiersMatchTheSDK` pins it to the SDK constant.
@@ -231,11 +225,6 @@ public enum HealthTypeCatalog {
             kind: .stateOfMind, unitString: nil, group: .other, estimatedSamplesPerDay: 2,
             minimumIOS: HealthTypeDescriptor.IOSVersion(18)
         ),
-        HealthTypeDescriptor(
-            identifier: medicationDoseIdentifier, displayName: "Medication Doses",
-            kind: .medicationDose, unitString: nil, group: .other, estimatedSamplesPerDay: 3,
-            minimumIOS: HealthTypeDescriptor.IOSVersion(26)
-        ),
     ]
 
     /// The descriptor for an identifier the running OS exposes; nil for
@@ -272,8 +261,6 @@ public enum HealthTypeCatalog {
     }
 
     /// Sample types that are safe to pass to HealthKit's normal bulk read APIs.
-    /// Per-object-only Health Records types, such as medication dose events, must
-    /// use `requestPerObjectReadAuthorization` instead.
     public static var bulkReadAuthorizationSampleTypes: [HKSampleType] {
         bulkReadAuthorizationSampleTypes(for: all.map(\.identifier))
     }
@@ -287,24 +274,11 @@ public enum HealthTypeCatalog {
     ) -> [HKSampleType] {
         var types = identifiers
             .compactMap { descriptor(for: $0) }
-            .filter { !$0.needsPerObjectAuthorization }
             .compactMap(\.sampleType)
         if includeWorkoutRoutes && identifiers.contains(workoutIdentifier) {
             types.append(HKSeriesType.workoutRoute())
         }
         return types
-    }
-
-    public static func usesPerObjectAuthorization(_ identifier: String) -> Bool {
-        descriptor(for: identifier)?.needsPerObjectAuthorization ?? false
-    }
-
-    @available(iOS 26.0, *)
-    public static var perObjectReadAuthorizationObjectTypes: [HKObjectType] {
-        [
-            HKObjectType.userAnnotatedMedicationType(),
-            HKObjectType.medicationDoseEventType(),
-        ]
     }
 
     private static let byIdentifier: [String: HealthTypeDescriptor] =

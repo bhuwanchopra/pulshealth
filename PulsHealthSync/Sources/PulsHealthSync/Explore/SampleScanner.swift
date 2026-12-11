@@ -184,10 +184,6 @@ struct SampleScanner: Sendable {
             if #available(iOS 18.0, *), let som = sample as? HKStateOfMind {
                 scanned.label = som.kind.pulsName
             }
-        case .medicationDose:
-            if #available(iOS 26.0, *), let dose = sample as? HKMedicationDoseEvent {
-                scanned.label = dose.logStatus.pulsName
-            }
         case .heartbeatSeries, .activitySummary:
             break
         }

@@ -95,6 +95,18 @@ public struct ExportSelection: Sendable, Equatable {
             includeWorkoutEnhancedData: configuration.includeWorkoutEnhancedData)
     }
 
+    /// Types the permission sheet needs for this selection. Workout stream
+    /// metrics are read in the context of a workout, independently of raw sync.
+    public var readAuthorizationIdentifiers: Set<String> {
+        var identifiers = types.union(aggregates.map(\.typeIdentifier))
+        if includeWorkoutEnhancedData, types.contains(HealthTypeCatalog.workoutIdentifier) {
+            identifiers.formUnion(SeriesEnricher.streamableTypes.filter {
+                HealthTypeCatalog.descriptor(for: $0)?.unitString != nil
+            })
+        }
+        return identifiers
+    }
+
     /// True when there is nothing to read: what makes `HealthExporter.run`
     /// throw `.nothingSelected`.
     public var isEmpty: Bool { types.isEmpty && aggregates.isEmpty }
@@ -203,7 +215,6 @@ public enum ExportDataset: String, Sendable, Codable, CaseIterable, Hashable {
     case workoutRoutes = "workout_routes"
     /// Intra-workout stream datapoints, one row per point.
     case workoutSeries = "workout_series"
-    case medicationDoses = "medication_doses"
     /// Electrocardiograms. JSON and JSONL only: the row is a voltage trace.
     case ecg
     /// Beat-to-beat series. JSON and JSONL only: the row is a list of beat offsets.
@@ -242,9 +253,6 @@ public enum ExportDataset: String, Sendable, Codable, CaseIterable, Hashable {
             return ["workoutUUID", "t", "lat", "lon", "alt", "hAcc", "vAcc", "speed", "course"]
         case .workoutSeries:
             return ["workoutUUID", "type", "unit", "t", "value"]
-        case .medicationDoses:
-            return ["uuid", "start", "end", "medication", "medicationID", "status", "scheduledAt",
-                    "doseQuantity", "doseUnit", "source"]
         case .ecg, .heartbeatSeries, .deletions:
             return nil
         }

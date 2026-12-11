@@ -270,7 +270,6 @@ enum CatalogVocabulary {
         #expect(sleep["allowedAggregateFunctions"] as? [String] == [])
         #expect(byID[HealthTypeCatalog.sleepApneaEventIdentifier]?["minimumIOS"] as? String == "18.0")
         #expect(byID[HealthTypeCatalog.stateOfMindIdentifier]?["minimumIOS"] as? String == "18.0")
-        #expect(byID[HealthTypeCatalog.medicationDoseIdentifier]?["minimumIOS"] as? String == "26.0")
         #expect(byID[HealthTypeCatalog.activitySummaryIdentifier]?["kind"] as? String == "activitySummary")
         #expect(byID[HealthTypeCatalog.workoutIdentifier]?["kind"] as? String == "workout")
     }

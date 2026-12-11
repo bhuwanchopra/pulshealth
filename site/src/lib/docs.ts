@@ -34,12 +34,34 @@ export const DOC_GROUPS: DocGroup[] = ["Getting started", "Reference", "Project"
 
 export const DOCS: DocEntry[] = [
   {
+    slug: "choose-a-workflow",
+    title: "Choose an export or sync workflow",
+    repoPath: "docs/choose-a-workflow.md",
+    description:
+      "Compare Apple Health XML, on-device files, hosted or self-hosted dashboards, and AI access by setup, data destination and limitations.",
+    group: "Getting started",
+  },
+  {
     slug: "setup",
     title: "Set up your server",
     repoPath: "docs/setup.md",
     description:
       "Follow the setup steps yourself or give them to an AI assistant: install, connect your iPhone, verify the first sync and keep a backup.",
     group: "Getting started",
+  },
+  {
+    slug: "collection-requests",
+    title: "Data requests",
+    repoPath: "docs/collection-requests.md",
+    description: "Create and review invitations to share selected Health data once or over time, with separate consent, controls and retention for each request.",
+    group: "Getting started",
+  },
+  {
+    slug: "requests",
+    title: "One-time file requests",
+    repoPath: "docs/requests.md",
+    description: "Ask someone for a one-time Health data export, review what is requested, and share a file or send it to a compatible receiver.",
+    group: "Reference",
   },
   {
     slug: "recording-behavior",

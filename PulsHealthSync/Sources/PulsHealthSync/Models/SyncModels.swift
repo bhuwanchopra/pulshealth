@@ -8,7 +8,6 @@ public enum SampleKind: String, Codable, Sendable {
     case heartbeatSeries
     case ecg
     case stateOfMind
-    case medicationDose
     /// Daily activity summary (HKActivitySummary — the activity rings). Never
     /// carried by a `SyncSample` (summaries have no UUID and ride their own
     /// `{"activitySummary":...}` line); this case exists so the catalog can list
@@ -110,8 +109,6 @@ public struct SyncSample: Codable, Sendable, Equatable {
     public var ecg: ECGDetail?
     /// Mood/emotion log for `kind == .stateOfMind`.
     public var stateOfMind: StateOfMindDetail?
-    /// Dose log for `kind == .medicationDose`.
-    public var medicationDose: MedicationDoseDetail?
 
     public init(
         uuid: UUID, type: String, kind: SampleKind, start: Date, end: Date,
@@ -120,8 +117,7 @@ public struct SyncSample: Codable, Sendable, Equatable {
         sourceName: String? = nil, sourceBundleID: String? = nil, sourceVersion: String? = nil,
         device: String? = nil, metadata: [String: MetadataValue]? = nil,
         workout: WorkoutDetail? = nil, heartbeats: [Heartbeat]? = nil,
-        ecg: ECGDetail? = nil, stateOfMind: StateOfMindDetail? = nil,
-        medicationDose: MedicationDoseDetail? = nil
+        ecg: ECGDetail? = nil, stateOfMind: StateOfMindDetail? = nil
     ) {
         self.uuid = uuid
         self.type = type
@@ -142,7 +138,6 @@ public struct SyncSample: Codable, Sendable, Equatable {
         self.heartbeats = heartbeats
         self.ecg = ecg
         self.stateOfMind = stateOfMind
-        self.medicationDose = medicationDose
     }
 }
 
@@ -211,34 +206,6 @@ public struct StateOfMindDetail: Codable, Sendable, Equatable {
         self.valenceClassification = valenceClassification
         self.labels = labels
         self.associations = associations
-    }
-}
-
-/// Extra fields carried only by medication dose events (iOS 26+).
-public struct MedicationDoseDetail: Codable, Sendable, Equatable {
-    /// HealthKit display name when resolvable, otherwise nil. Not a stable identifier.
-    public var medication: String?
-    /// Locally assigned concept UUID; stable only while the device identity map survives.
-    public var medicationID: String?
-    /// "taken" | "skipped" | "snoozed" | "notLogged" | ...
-    public var status: String
-    public var scheduledAt: Date?
-    public var scheduledAtContext: TemporalContext?
-    public var doseQuantity: Double?
-    public var doseUnit: String?
-
-    public init(
-        medication: String? = nil, medicationID: String? = nil, status: String, scheduledAt: Date? = nil,
-        scheduledAtContext: TemporalContext? = nil,
-        doseQuantity: Double? = nil, doseUnit: String? = nil
-    ) {
-        self.medication = medication
-        self.medicationID = medicationID
-        self.status = status
-        self.scheduledAt = scheduledAt
-        self.scheduledAtContext = scheduledAtContext
-        self.doseQuantity = doseQuantity
-        self.doseUnit = doseUnit
     }
 }
 

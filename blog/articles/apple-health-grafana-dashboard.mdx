@@ -1,12 +1,25 @@
 ---
 title: "Build an Apple Health Dashboard with Grafana"
 date: "2026-07-19"
-updated: "2026-10-25"
+updated: "2026-11-30"
 draft: false
 author: "Sean Wade"
 excerpt: "Build a private Grafana dashboard for Apple Health with downloadable SQL and JSON, daily step provenance, workout records, and an honest freshness indicator."
 tags: ["apple-health", "grafana", "self-hosting", "data-analysis"]
 ---
+
+Already running Grafana? Install the [PulsHealth iPhone app](/ios/), [pair it with the reference stack](/docs/setup/), and import [Yesterday in Apple Health](/downloads/apple-health-grafana/yesterday.json). This three-panel dashboard reads steps, sleep and workouts from the synced PostgreSQL database.
+
+## Connect your existing Grafana
+
+1. On your iPhone, grant access to Steps, Sleep and Workouts. Enable the all-device daily step sum, apply the configuration, and run a sync covering a completed day with known records.
+2. In Grafana's **Connections → Data sources**, add PostgreSQL. Use database `postgres`, user `grafana`, and the stack's `GRAFANA_DB_PASSWORD`. Select PostgreSQL 17 and enable TimescaleDB. Use `db:5432` on the stack's Docker network, or `127.0.0.1:5432` from Grafana running directly on the database host. A different container has its own loopback address. For a remote Grafana, use a private route and verified TLS. The stock database port binds to loopback. Click **Save & test**. The provisioned datasource uses UID `puls-tsdb`. If Grafana generated another UID, copy it from the end of the datasource settings URL and replace every `puls-tsdb` in the downloaded JSON with that UID.
+3. Open **Dashboards → New → Import**, upload the JSON, and select your account's reporting time zone in dashboard settings. Set **User UUID** to the account that received your phone's sync. This datasource can read multiple people's rows. Restrict dashboard and datasource access to trusted operators.
+4. Leave the range on **Yesterday**. Compare the step count with Health and one workout duration with Fitness. The sleep panel measures time inside the selected calendar day covered by any asleep interval, merging overlaps across devices. Apple's overnight view can include hours from the preceding date. An empty sleep panel means missing coverage.
+
+<BlogImage src="/blog/apple-health-grafana-dashboard/yesterday.webp" alt="Yesterday in Apple Health displayed in Grafana with daily steps, recorded sleep and workout duration from synthetic records." width="1440" height="900" caption="The imported dashboard with synthetic records. The same panels read your own synced records after you select your account." />
+
+## Explore the queries and sync coverage
 
 This guide builds four Grafana panels from your synced Apple Health history: daily steps, workout durations, the calculation behind each step total, and time since the latest upload.
 

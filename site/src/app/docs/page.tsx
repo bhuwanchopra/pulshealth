@@ -61,8 +61,8 @@ function WhatTheAppSyncs() {
       <p className="mt-1 mb-6 max-w-3xl text-muted-foreground">
         {typeCount} Apple Health types, grouped the way Apple Health groups them. Nothing is read
         until you turn a type on and iOS grants permission. Workouts carry their GPS routes and
-        per-second sensor series; ECGs bring their microvolt trace; State of Mind, sleep apnea
-        events and medication doses come across on the iOS versions that support them.
+        per-second sensor series; ECGs bring their microvolt trace; State of Mind and sleep apnea
+        events come across on the iOS versions that support them.
       </p>
 
       <div className="grid grid-cols-2 gap-3 md:grid-cols-3">
